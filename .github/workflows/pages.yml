@@ -28,7 +28,7 @@ jobs:
       - name: Prepare RiesApps page
         run: |
           mkdir -p _site
-          cp pages/index.html pages/CNAME _site/
+          cp pages/index.html _site/
           cp public/social-preview.png public/favicon.svg public/rieshape-trailer.mp4 _site/
       - uses: actions/upload-pages-artifact@v4
         with:
