@@ -4,9 +4,9 @@
 
 3D-Arcade-Rennspiel für aktuelle Browser mit WebGL 2. Die 1,28 km lange Bergstrecke führt durch eine prozedurale Landschaft mit verzweigten Nadelbäumen und geschichteten Bergkämmen. Lokal gebündelte PBR-Oberflächen, HDRI-Beleuchtung und sechs Tageszeit-/Wetterprofile verfeinern die Szene. Offline wird kein Backend benötigt; Mehrspieler läuft auf einem eigenen Dedicated Server ohne externe Dienste.
 
-[Im Browser spielen (GitHub Pages)](https://cbries.github.io/rieshape-racing/) · [GitHub Sponsors](https://github.com/sponsors/cbries)
+[RiesApps-Startseite](https://riesapps.de/) · [Rieshape Racing spielen](http://37.120.186.227:11337/) · [GitHub Sponsors](https://github.com/sponsors/cbries)
 
-Nach Aktivierung von GitHub Pages kannst du ohne Installation über **Rennen starten** losfahren. Einzelrennen, Zeitrennen, Training, Zuschauen und die Wiedergabe gespeicherter Replays laufen direkt im Browser. Mehrspieler braucht einen Dedicated Server; der MP4-Export bleibt einer lokal betriebenen Instanz vorbehalten.
+Die RiesApps-Startseite auf GitHub Pages stellt bisher Rieshape Racing vor und verlinkt auf den [Testserver](http://37.120.186.227:11337/). Dort läuft das Spiel mit Einzel- und Mehrspieler im Browser. Der Testserver verwendet derzeit unverschlüsseltes HTTP; Chat, Passwörter und Gast-Token können mitgelesen werden. Der MP4-Export bleibt einer lokal betriebenen Instanz vorbehalten.
 
 ## Spielen
 
@@ -27,11 +27,12 @@ docker compose up --build
 
 Das Spiel inklusive Mehrspieler ist dann unter `http://127.0.0.1:8080` erreichbar. Der Container läuft ohne Root-Rechte; `docker compose down` beendet ihn, ohne Ergebnisse zu löschen. Für LAN, HTTPS, Administration und Backups siehe [Mehrspieler und Serverbetrieb](docs/MEHRSPIELER.md).
 
-## GitHub Pages und Beispieldienst
+## GitHub Pages und Testserver
 
-1. In GitHub unter **Settings → Pages → Build and deployment** als Quelle **GitHub Actions** wählen. Der [Pages-Workflow](.github/workflows/pages.yml) baut bei Änderungen auf `main` und veröffentlicht nur `dist/`. Er lässt sich auf `main` auch manuell starten.
-2. Sobald der Beispieldienst bereitsteht, unter **Settings → Secrets and variables → Actions → Variables** die Repository-Variable `DEMO_URL` mit seiner vollständigen öffentlichen HTTPS-Spieladresse setzen. Anschließend den Pages-Workflow erneut auf `main` ausführen. **Mehrspieler** öffnet dann die Spielseite des Dienstes; Webseite und WebSocket des Dienstes laufen unter derselben Origin. Ohne die Variable erscheint ein Hinweis, und die Einzelspielermodi bleiben verfügbar.
-3. Optional für geteilte GitHub-Links: Unter **Settings → General → Social preview** [`public/social-preview.png`](public/social-preview.png) hochladen. Für geteilte Spiel-Links ist das Bild bereits über Open Graph eingebunden. Die [SVG-Vorlage](.github/social-preview.svg) und das [quadratische Logo](public/favicon.svg) liegen im Repo. Bei einer eigenen Pages-Domain die Bildadresse in `index.html` entsprechend anpassen.
+1. In GitHub unter **Settings → Pages → Build and deployment** als Quelle **GitHub Actions** wählen. Der [Pages-Workflow](.github/workflows/pages.yml) prüft das Spiel und veröffentlicht die statische [RiesApps-Startseite](pages/index.html) bei Änderungen auf `main`. Er lässt sich auf `main` auch manuell starten.
+2. `riesapps.de` unter **Settings → Pages → Custom domain** eintragen und die DNS-Einträge bei Netcup nach der [GitHub-Anleitung für eigene Domains](https://docs.github.com/de/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) setzen. Die [CNAME-Datei](pages/CNAME) wird mit veröffentlicht. Nach erfolgreicher DNS- und Zertifikatsprüfung HTTPS für Pages aktivieren. Den DNS-Eintrag für den Testserver bzw. andere bestehende Dienste dabei berücksichtigen.
+3. Der Link **Spiel öffnen** führt zum Testserver unter `http://37.120.186.227:11337/`. Das Spiel selbst wird nicht auf GitHub Pages betrieben. Falls sich die Serveradresse ändert, den Link auf der Startseite und die Verweise in dieser Anleitung und der Mehrspieler-Dokumentation aktualisieren.
+4. Optional für geteilte GitHub-Links: Unter **Settings → General → Social preview** [`public/social-preview.png`](public/social-preview.png) hochladen. Die [SVG-Vorlage](.github/social-preview.svg) und das [quadratische Logo](public/favicon.svg) liegen im Repo.
 
 Öffentlicher Serverbetrieb (HTTPS/WSS, `PUBLIC_ORIGIN`, Betrieb und Datenschutz) ist in der [Mehrspieler-Dokumentation](docs/MEHRSPIELER.md) beschrieben. Die [Funding-Konfiguration](.github/FUNDING.yml) verweist auf `cbries`; GitHub zeigt das Sponsoring entsprechend der Verfügbarkeit des Sponsors-Profils an.
 

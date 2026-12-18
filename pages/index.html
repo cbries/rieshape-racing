@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a22">
+  <meta name="description" content="RiesApps stellt Rieshape Racing vor: ein 3D-Arcade-Rennspiel für den Browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="RiesApps | Rieshape Racing">
+  <meta property="og:description" content="Drei Rennstrecken. Dein Rennen beginnt im Browser.">
+  <meta property="og:image" content="https://riesapps.de/social-preview.png">
+  <meta property="og:image:alt" content="Rieshape Racing: stilisierte Rennstrecke in den Bergen">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>RiesApps | Rieshape Racing</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101a22; color: #eef4f3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 85% 0%, #26404a, transparent 34rem), #101a22; }
+    a { color: inherit; }
+    a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    .wrap { width: min(1100px, calc(100% - 2.5rem)); margin: auto; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 1.75rem 0; border-bottom: 1px solid #ffffff24; }
+    .brand { font-weight: 850; letter-spacing: -.05em; font-size: 1.5rem; text-decoration: none; }
+    .brand span { color: #67dfce; }
+    header a:not(.brand), footer { color: #a7babb; font-size: .9rem; }
+    main { padding: clamp(3rem, 8vw, 6rem) 0; }
+    .eyebrow { color: #67dfce; font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { font-size: clamp(2.6rem, 7vw, 5rem); letter-spacing: -.065em; line-height: 1.03; max-width: 13ch; margin: .8rem 0 1.1rem; }
+    .intro { color: #b7c8c8; font-size: 1.1rem; line-height: 1.7; max-width: 54ch; }
+    .app { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; margin-top: 3rem; border: 1px solid #ffffff24; border-radius: 1rem; background: #18272f; }
+    .app-image { width: 100%; height: 100%; min-height: 240px; object-fit: cover; }
+    .app-content { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(1.5rem, 4vw, 3rem); }
+    h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -.04em; margin: .5rem 0; }
+    .app-content p { color: #b7c8c8; line-height: 1.65; }
+    .button { display: inline-block; margin-top: .75rem; padding: .9rem 1.3rem; border-radius: .45rem; background: #67dfce; color: #102124; font-weight: 750; text-decoration: none; }
+    .button:hover { background: #a1f2e4; }
+    .note { font-size: .82rem; }
+    footer { border-top: 1px solid #ffffff24; padding: 1.5rem 0 2rem; }
+    @media (max-width: 700px) { .app { grid-template-columns: 1fr; } .app-image { min-height: 0; aspect-ratio: 1200 / 630; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="./">Ries<span>Apps</span></a>
+      <a href="https://github.com/cbries/rieshape-racing">GitHub</a>
+    </header>
+    <main>
+      <p class="eyebrow">Willkommen bei RiesApps</p>
+      <h1>Ideen, die im Browser leben.</h1>
+      <p class="intro">Hier findest du Apps und Projekte von RiesApps. Den Anfang macht ein Rennspiel für deinen Browser.</p>
+      <article class="app">
+        <img class="app-image" src="social-preview.png" width="1200" height="630" alt="Rieshape Racing: Rennstrecke in einer Berglandschaft">
+        <div class="app-content">
+          <span class="eyebrow">Browser-Spiel · Testserver</span>
+          <h2>Rieshape Racing</h2>
+          <p>Ein 3D-Arcade-Rennspiel mit drei Strecken, Zeitrennen und Mehrspieler. Fahre allein oder starte ein Rennen mit anderen.</p>
+          <a class="button" href="http://37.120.186.227:11337/">Spiel öffnen <span aria-hidden="true">→</span></a>
+          <p class="note">Das Spiel läuft auf einem externen Testserver über unverschlüsseltes HTTP.</p>
+        </div>
+      </article>
+    </main>
+    <footer>RiesApps · Rieshape Racing</footer>
+  </div>
+</body>
+</html>
