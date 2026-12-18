@@ -2,6 +2,10 @@
 
 ## Einsteigen
 
+Für einen ersten Mehrspielertest das Spiel auf dem [öffentlichen Testserver](http://37.120.186.227:11337/) öffnen und dort **Mehrspieler** wählen. Die RiesApps-Startseite auf GitHub Pages verlinkt auf diesen Server; das Spiel selbst läuft dort nicht. Die Verbindung zum Testserver ist derzeit unverschlüsselt: Chat, Passwörter und Gast-Token können mitgelesen werden.
+
+Für einen eigenen Server:
+
 1. `docker compose up -d --build --wait` aus dem Projektordner starten. Alternativ: Node.js 22.18+, `npm ci`, `npm run build`, `npm run serve`.
 2. `http://127.0.0.1:8080/` öffnen. Das Einzelrennen funktioniert weiterhin mit einem statischen Build und ohne Serververbindung.
 3. **Mehrspieler → Beitreten** trennt den Einstieg per Einladungscode von der Liste öffentlicher Räume mit Schnellbeitritt und Filtern. Ein Einladungslink öffnet diesen Schritt direkt und trägt den Code ein; **Beitreten** bestätigt den Beitritt. Für Mitspieler muss der Link die LAN- oder öffentliche Serveradresse enthalten, nicht `127.0.0.1`. **Mehrspieler → Erstellen** schlägt einen öffentlichen Rang-Sprint mit einer Runde, bis zu acht menschlichen Fahrern, klarem Tag und Replay-Aufzeichnung mit Fahrernamen vor. Rangwertung, Einladungsmodus und Replay-Aufzeichnung stehen direkt bei der Raumübersicht; **Rennregeln anpassen** öffnet die weiteren Optionen. **Nur per Einladung** schaltet die Rangwertung automatisch aus. Wer **Rangrennen** erneut aktiviert, erstellt wieder einen öffentlichen Raum. KI ist nur ohne Rangwertung verfügbar.

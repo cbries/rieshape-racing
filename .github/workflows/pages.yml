@@ -22,17 +22,17 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: actions/configure-pages@v5
-        id: pages
       - run: npm ci
       - run: npm test
-      - name: Build static game
-        env:
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          VITE_DEMO_URL: ${{ vars.DEMO_URL }}
-        run: npm run build -- --mode pages --base "$BASE_PATH/"
+      - run: npm run build
+      - name: Prepare RiesApps page
+        run: |
+          mkdir -p _site
+          cp pages/index.html pages/CNAME _site/
+          cp public/social-preview.png public/favicon.svg _site/
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: _site
 
   deploy:
     if: github.ref == 'refs/heads/main'
