@@ -1,12 +1,14 @@
 # Rieshape Racing
 
-![Rieshape Racing – Arcade-Rennspiel mit stilisierter Bergstrecke](public/social-preview.png)
+[![Rieshape Racing – animierter Gameplay-Trailer ohne Ton](public/rieshape-trailer.webp)](public/rieshape-trailer.mp4)
+
+[Trailer in voller Auflösung ansehen](public/rieshape-trailer.mp4)
 
 3D-Arcade-Rennspiel für aktuelle Browser mit WebGL 2. Die 1,28 km lange Bergstrecke führt durch eine prozedurale Landschaft mit verzweigten Nadelbäumen und geschichteten Bergkämmen. Lokal gebündelte PBR-Oberflächen, HDRI-Beleuchtung und sechs Tageszeit-/Wetterprofile verfeinern die Szene. Offline wird kein Backend benötigt; Mehrspieler läuft auf einem eigenen Dedicated Server ohne externe Dienste.
 
 [RiesApps-Startseite](https://riesapps.de/) · [Rieshape Racing spielen](http://37.120.186.227:11337/) · [GitHub Sponsors](https://github.com/sponsors/cbries)
 
-Die RiesApps-Startseite auf GitHub Pages stellt bisher Rieshape Racing vor und verlinkt auf den [Testserver](http://37.120.186.227:11337/). Dort läuft das Spiel mit Einzel- und Mehrspieler im Browser. Der Testserver verwendet derzeit unverschlüsseltes HTTP; Chat, Passwörter und Gast-Token können mitgelesen werden. Der MP4-Export bleibt einer lokal betriebenen Instanz vorbehalten.
+Die RiesApps-Startseite auf GitHub Pages stellt Rieshape Racing mit einem Gameplay-Trailer ohne Ton vor und verlinkt auf den [Testserver](http://37.120.186.227:11337/). Dort läuft das Spiel mit Einzel- und Mehrspieler im Browser. Der Testserver verwendet derzeit unverschlüsseltes HTTP; Chat, Passwörter und Gast-Token können mitgelesen werden. Der MP4-Export bleibt einer lokal betriebenen Instanz vorbehalten.
 
 ## Spielen
 
