@@ -1,0 +1,32 @@
+services:
+  apex-ridge:
+    build: .
+    ports:
+      - "${RACE_BIND:-127.0.0.1}:${RACE_PORT:-8080}:8080"
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      SNAPSHOT_HZ: ${SNAPSHOT_HZ:-20}
+      RECONNECT_SECONDS: ${RECONNECT_SECONDS:-45}
+      MAX_ROOMS: ${MAX_ROOMS:-24}
+      SECONDS_PER_LAP: ${SECONDS_PER_LAP:-110}
+      RACE_SEASON: ${RACE_SEASON:-}
+      REPLAY_DAYS: ${REPLAY_DAYS:-14}
+      SERVER_NAME: ${SERVER_NAME:-Rieshape Racing}
+      CHAT_MINUTES: ${CHAT_MINUTES:-20}
+      WARMUP_SECONDS: ${WARMUP_SECONDS:-15}
+      TRAINING_SECONDS: ${TRAINING_SECONDS:-180}
+      TRAINING_ROOM: ${TRAINING_ROOM:-0}
+      VIDEO_DIR: /app/videos
+      VIDEO_ORIGIN: "http://${RACE_BIND:-127.0.0.1}:${RACE_PORT:-8080}"
+      VIDEO_COMPOSE: "1"
+    volumes:
+      - race-data:/app/data
+      - "${VIDEO_OUTPUT:-./videos}:/app/videos:z"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  race-data:

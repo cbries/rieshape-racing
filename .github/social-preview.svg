@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Rieshape Racing</title>
+  <desc id="desc">Arcade-Rennspiel: leuchtend grüne Wortmarke und eine stilisierte Bergstrecke.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#101a22"/>
+      <stop offset="1" stop-color="#223c45"/>
+    </linearGradient>
+    <linearGradient id="road">
+      <stop stop-color="#20333c"/>
+      <stop offset="1" stop-color="#425964"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v630H0z"/>
+  <circle cx="1018" cy="170" r="77" fill="#c6fd54" opacity=".8"/>
+  <path fill="#405e65" d="m520 382 144-143 87 56 135-145 301 227 13-21v274H512z"/>
+  <path fill="#2a474f" d="m523 439 163-100 117 74 195-134 202 156v195H512z"/>
+  <path fill="url(#road)" stroke="#d4e5e5" stroke-width="4" d="M632 630c54-82 392-92 352-158-13-22-81-32-82-63-1-18 25-35 60-47-17 16-33 34-28 45 13 22 107 24 141 56 62 57-60 107-73 167z"/>
+  <path fill="none" stroke="#c6fd54" stroke-width="5" stroke-dasharray="17 15" d="M822 630c53-60 257-104 200-154-38-33-144-39-105-87"/>
+  <path fill="#c6fd54" d="M83 76h59l-8 62H75z"/>
+  <path fill="#131f27" d="m94 122 17-31 16 31z"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="164" y="115" fill="#d4e5e5" font-size="21" font-weight="700" letter-spacing="3">MOTORSPORT / WEBGL ARCADE</text>
+    <text x="74" y="276" fill="#f3f9f8" font-size="106" font-weight="900" letter-spacing="-5">RIESHAPE</text>
+    <text x="74" y="394" fill="#c6fd54" font-size="128" font-weight="900" letter-spacing="-5">RACING</text>
+    <text x="80" y="471" fill="#d4e5e5" font-size="25">Drei Strecken. Dein Rennen im Browser.</text>
+    <text x="80" y="556" fill="#9bb6bf" font-size="17" font-weight="700" letter-spacing="3">RIDGE CIRCUIT / PINE LOOP / SUMMIT RUN</text>
+  </g>
+  <path fill="#c6fd54" d="M0 620h1200v10H0z"/>
+</svg>

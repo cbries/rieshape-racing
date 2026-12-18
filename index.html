@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a22">
+  <meta name="description" content="Rieshape Racing ist ein 3D-Arcade-Rennspiel im Browser mit drei Strecken, Zeitrennen und Mehrspieler.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Rieshape Racing">
+  <meta property="og:description" content="Drei Rennstrecken. Dein Rennen beginnt im Browser.">
+  <meta property="og:image" content="https://cbries.github.io/rieshape-racing/social-preview.png">
+  <meta property="og:image:alt" content="Rieshape Racing: stilisierte Rennstrecke in den Bergen">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Rieshape Racing | WebGL Racing</title>
+</head>
+<body>
+  <canvas id="world" aria-label="3D-Rennstrecke"></canvas>
+  <div id="speedfx" aria-hidden="true"></div>
+  <div id="hud" hidden>
+    <div class="top-ui">
+      <div class="hud-card"><span class="overline">POSITION</span><strong id="place">01<span> / 08</span></strong></div>
+      <div class="hud-card"><span class="overline">RUNDE</span><strong id="lap">01<span> / 03</span></strong></div>
+      <div class="hud-card timing"><span class="overline">ZEIT <b id="best">—</b></span><strong id="lapTime">0:00.000</strong></div>
+    </div>
+    <div class="hud-actions"><button id="spectateNext" type="button" aria-label="Nächstes Fahrzeug" hidden>FAHRER</button><button id="autoBtn" type="button" aria-label="Autopilot umschalten" aria-pressed="false">AUTO</button><button id="cam" type="button" aria-label="Kamera wechseln">KAMERA</button><button id="pausing" type="button" aria-label="Pause">Ⅱ</button></div>
+    <aside class="standing"><h2 class="overline">LIVE / RENNSTAND</h2><ol id="standings"></ol></aside>
+    <div class="map"><span id="mapTrack" class="overline">RIDGE CIRCUIT</span><canvas id="map" width="246" height="174" aria-label="Live-Streckenkarte"></canvas></div>
+    <div class="speed">
+      <div id="focus" class="overline"></div>
+      <div class="meter"><strong id="speed">000</strong><span>KM/H</span><b id="gear" aria-label="Gang">1</b></div>
+      <div class="rpm" aria-label="Drehzahlmesser"><i id="rpm"></i></div>
+      <div class="overline rev">RPM <span id="cameraName">VERFOLGER</span></div>
+    </div>
+    <div id="countdown" role="status" hidden></div>
+    <output id="onlineIndicator" class="overline" hidden></output>
+    <div id="raceChat" hidden></div>
+    <div id="replayControls" class="overline" hidden>
+      <label>REPLAY <input id="replaySeek" aria-label="Wiedergabeposition" type="range" min="0" max="1" step="0.05" value="0"></label>
+      <button id="exportVideo" class="quiet" type="button">ALS MP4 SPEICHERN</button>
+    </div>
+    <div id="touch" aria-label="Touch-Steuerung">
+      <div><button data-touch="left" aria-label="Links">◀</button><button data-touch="right" aria-label="Rechts">▶</button></div>
+      <div><button data-touch="hand" aria-label="Handbremse">⏹</button><button data-touch="down" aria-label="Bremse / rückwärts">▼</button><button data-touch="up" aria-label="Gas">▲</button></div>
+    </div>
+  </div>
+  <main id="menu">
+    <header class="mast"><span class="emblem">▲</span><span>RIESHAPE MOTORSPORT<small>ARCADE RACING SERIES</small></span><button id="openSettings" class="quiet" type="button">EINSTELLUNGEN</button></header>
+    <div class="menu-body">
+      <div class="edition overline">MOTORSPORT <span>●</span> WEBGL ARCADE</div>
+      <h1>RIESHAPE <span>RACING</span></h1>
+      <p class="lead">Acht Fahrer. Drei Rennstrecken.<br>Dein Rennen beginnt hier.</p>
+      <form id="setup">
+        <div class="setup-grid">
+          <label class="setup-track">RENNSTRECKE (OFFLINE)<select id="track"></select></label>
+          <label>SPIELMODUS<select id="mode">
+            <option value="race">Einzelrennen</option><option value="time">Zeitrennen</option>
+            <option value="practice">Freies Training</option><option value="watch">Zuschauen</option>
+          </select></label>
+          <label>SCHWIERIGKEIT<select id="difficulty">
+            <option>Rookie</option><option selected>Professional</option><option>Expert</option>
+          </select></label>
+          <label>RENNLÄNGE<select id="laps">
+            <option value="1">1 Runde</option><option selected value="3">3 Runden</option>
+            <option value="5">5 Runden</option><option value="8">8 Runden</option>
+          </select></label>
+          <label>GEGNER<select id="opponents"></select></label>
+        </div>
+        <div class="livery-row"><span class="overline">LACKIERUNG</span><div id="swatches"></div><span id="liveryName"></span></div>
+        <button id="start" type="submit" class="primary">RENNEN STARTEN <span>↗</span></button>
+      </form>
+      <button id="openOnline" class="quiet" type="button">MEHRSPIELER</button>
+      <button id="openReplay" class="quiet" type="button">REPLAY ÖFFNEN</button>
+      <div class="extra-actions">
+        <button id="openCinema" class="quiet" type="button">KINOANSICHT</button>
+        <button id="openCredits" class="quiet" type="button">QUELLEN &amp; LIZENZEN</button>
+      </div>
+      <input id="replayFile" type="file" accept=".gz,application/gzip" hidden>
+      <div class="menu-keys" aria-label="Tastatursteuerung">
+        <span><kbd>W / ↑</kbd> Gas</span><span><kbd>S / ↓</kbd> Bremse / halten: rückwärts</span>
+        <span><kbd>A D / ← →</kbd> Lenken</span><span><kbd>LEERTASTE</kbd> Handbremse / Drift</span><span><kbd>C</kbd> Kamera</span>
+      </div>
+    </div>
+    <footer><span><b id="trackName">RIDGE CIRCUIT</b> / <b id="distance"></b> KM</span><span>BESTZEIT <b id="record">—</b></span></footer>
+  </main>
+  <section id="cinema" aria-label="Kinoansicht" hidden>
+    <div><span class="overline">RIESHAPE MOTORSPORT / GOLDENE STUNDE</span><strong id="cinemaTrack"></strong></div>
+    <button id="closeCinema" class="quiet" type="button">ZURÜCK</button>
+  </section>
+  <dialog id="credits" aria-labelledby="creditsTitle">
+    <div class="dialog credits-panel">
+      <h2 id="creditsTitle">Quellen &amp; Lizenzen</h2>
+      <p>Das GT-Coupé ist ein eigenes, prozedural erzeugtes Fahrzeug ohne Markenlogos.</p>
+      <ul>
+        <li>Asphalt, Kies und Gras: ambientCG –
+          <a href="https://ambientcg.com/a/Asphalt024A">Asphalt 024 A</a>,
+          <a href="https://ambientcg.com/a/Gravel023">Gravel 023</a>,
+          <a href="https://ambientcg.com/a/Grass001">Grass 001</a>.</li>
+        <li>Umgebungsbeleuchtung: <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy">Kloofendal 48d Partly Cloudy</a> von Greg Zaal (Poly Haven).</li>
+      </ul>
+      <p>Diese externen Assets stehen unter <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> und werden lokal mitgeliefert.</p>
+      <form method="dialog"><button class="primary" type="submit" autofocus>SCHLIESSEN</button></form>
+    </div>
+  </dialog>
+  <section id="pause" class="veil" hidden>
+    <div class="dialog"><div class="edition overline">RENNLEITUNG</div><h2>Pause</h2>
+      <p id="onlinePause" hidden>Das Online-Rennen läuft weiter. Du kannst es nicht pausieren.</p>
+      <button id="resume" class="primary" type="button">WEITERFAHREN</button>
+      <button id="restart" class="quiet" type="button">NEUSTART</button>
+      <button id="pauseSettings" class="quiet" type="button">EINSTELLUNGEN</button>
+      <details class="driving-help">
+        <summary>Steuerung &amp; Drift-Tipp</summary>
+        <p><b>Tastatur:</b> W / ↑ Gas, S / ↓ Bremse (über den Stillstand hinaus halten: Rückwärtsgang R), A D / ← → lenken, Leertaste Handbremse. C wechselt die Kamera, R setzt das Auto zurück, T schaltet den Autopiloten um, Esc oder P pausiert.</p>
+        <p><b>Gamepad:</b> Linker Stick lenkt, rechter Trigger gibt Gas, linker bremst und fährt im Stand rückwärts. A / Kreuz zieht die Handbremse.</p>
+        <p><b>Drift:</b> Vor der Kurve abbremsen, einlenken und die Handbremse kurz antippen. Dann lösen, dosiert Gas geben und bei Bedarf gegenlenken.</p>
+      </details>
+      <button id="leave" class="quiet" type="button">HAUPTMENÜ</button>
+    </div>
+  </section>
+  <section id="online" class="veil" aria-label="Mehrspieler" hidden>
+    <div class="dialog online-dialog">
+      <div class="online-toolbar">
+        <span class="edition overline">MEHRSPIELER / RIDGE CIRCUIT</span>
+        <div class="online-actions">
+          <button id="onlineBack" class="quiet" type="button" hidden>Zurück</button>
+          <button id="onlineClose" class="quiet" type="button">Hauptmenü</button>
+        </div>
+      </div>
+      <h2 id="onlineHeading" tabindex="-1">Mehrspieler</h2>
+      <p id="serverInfo"><span id="onlineServerName"></span><span id="onlineCount"></span></p>
+      <div class="online-connection">
+        <output id="network" role="status">Nicht verbunden</output>
+        <button id="onlineRetry" class="quiet" type="button" hidden>NEU VERBINDEN</button>
+      </div>
+      <div id="onlineBrowser">
+        <div id="onlineChoice" class="online-choices">
+          <button id="chooseJoin" class="quiet" type="button"><span class="edition overline">IN EINEN RAUM</span><strong>Beitreten</strong><span>Öffentliche Räume, Einladungen und Zuschauerplätze</span></button>
+          <button id="chooseCreate" class="quiet" type="button"><span class="edition overline">EIGENES RENNEN</span><strong>Erstellen</strong><span>Regeln wählen und Mitspieler einladen</span></button>
+        </div>
+        <div id="onlineIdentity" hidden>
+        <label>FAHRERNAME<input id="onlineName" maxlength="24" value="Gast" required autocomplete="nickname"></label>
+        <label class="check"><input id="rememberGuest" type="checkbox"> Gastprofil behalten</label>
+        </div>
+        <div id="onlineJoin" class="online-step" hidden>
+        <details id="onlineInvite" class="online-card"><summary>Mit Einladungscode beitreten</summary>
+          <form id="joinForm" class="online-step">
+            <div class="setup-grid">
+              <label>EINLADUNGSCODE<input id="joinCode" maxlength="10" required autocomplete="off"></label>
+              <label>RAUM-PASSWORT<input id="joinPassword" type="password" minlength="8" maxlength="64" autocomplete="off"></label>
+            </div>
+            <div class="online-actions">
+              <button class="quiet" type="submit">BEITRETEN</button>
+              <button id="watchCode" class="quiet" type="button">ZUSCHAUEN</button>
+            </div>
+          </form>
+        </details>
+        <section class="online-card online-step" aria-labelledby="publicRoomsTitle">
+        <h3 id="publicRoomsTitle">Öffentliche Räume</h3>
+        <div class="online-actions">
+          <button id="quickMatch" class="primary" type="button">SCHNELL BEITRETEN</button>
+          <button id="refreshRooms" class="quiet" type="button">RÄUME AKTUALISIEREN</button>
+        </div>
+        <details><summary>Räume filtern</summary>
+        <div class="setup-grid">
+        <label>RAUMNAME<input id="roomSearch" type="search" placeholder="Raumname"></label>
+        <label>WERTUNG<select id="roomFilter"><option value="">Alle Räume</option><option value="casual">Freie Rennen</option><option value="ranked">Rangrennen</option></select></label>
+        </div>
+        </details>
+        <ul id="rooms" class="online-list"></ul>
+        </section>
+        </div>
+          <form id="createRoom" class="online-step" novalidate hidden>
+            <section id="createBasics" class="online-card online-step">
+            <label>RAUMNAME<input id="roomTitle" maxlength="48" value="Ridge Cup" required></label>
+            <label class="check"><input id="roomRanked" type="checkbox" checked> Rangrennen (öffentlich, ohne KI)</label>
+            <label class="check"><input id="roomPrivate" type="checkbox"> Nur per Einladung</label>
+            <label class="check"><input id="roomReplay" type="checkbox" checked> Replay mit Fahrernamen aufzeichnen</label>
+            <p id="createSummary" role="status"></p>
+            <button id="createRules" class="quiet" type="button">RENNREGELN ANPASSEN</button>
+            </section>
+            <section id="createAdvanced" class="online-card setup-grid" hidden>
+            <p class="wizard-step-label">Weitere Rennregeln (optional)</p>
+            <label>PASSWORT (OPTIONAL)<input id="roomPassword" type="password" minlength="8" maxlength="64" autocomplete="new-password"></label>
+            <label>KI-SCHWIERIGKEIT<select id="roomDifficulty"><option>Rookie</option><option selected>Professional</option><option>Expert</option></select></label>
+            <label>RENNRUNDEN<input id="roomLaps" type="number" min="1" max="8" value="1" required></label>
+            <label>KI-FAHRER<input id="roomBots" type="number" min="0" max="15" value="0" required></label>
+            <label>FORMAT<select id="roomFormat"><option value="sprint">Sprint</option><option value="cup">Rennwochenende</option>
+              <option value="training">Training</option><option value="showcase">KI-Übertragung</option></select></label>
+            <label>FAHRZEUGE MAXIMAL<input id="roomCapacity" type="number" min="2" max="16" value="8" required></label>
+            <label>WETTER / TAGESZEIT<select id="roomEnvironment"></select></label>
+            <label>TEAMS<select id="roomTeams"><option value="none">Einzelwertung</option><option value="coop">Gemeinsam gegen KI</option>
+              <option value="versus">Cyan gegen Orange</option></select></label>
+            <label class="check"><input id="roomFill" type="checkbox"> Freie Plätze mit KI auffüllen</label>
+            <label class="check"><input id="roomContact" type="checkbox" checked> Fahrzeugkontakt</label>
+            </section>
+            <button class="primary" type="submit">RAUM ERSTELLEN</button>
+          </form>
+      </div>
+      <div id="onlineRoom" hidden>
+        <h3 id="onlineTitle"></h3>
+        <ul id="onlineMembers" class="online-list"></ul>
+        <label>EINLADUNGSLINK<input id="inviteUrl" type="url" readonly></label>
+        <div class="online-actions">
+          <button id="copyInvite" class="quiet" type="button">LINK KOPIEREN</button>
+          <button id="leaveRoom" class="quiet" type="button">RAUM VERLASSEN</button>
+        </div>
+        <div class="online-actions">
+          <button id="readyRoom" class="quiet" aria-pressed="false" type="button">BEREIT</button>
+          <button id="startRoom" class="primary" type="button">ONLINE-RENNEN STARTEN</button>
+        </div>
+        <div id="onlineRoomChat"></div>
+      </div>
+      <div id="lobbyChat" hidden>
+        <details id="chatPanel">
+          <summary id="chatTitle">Chat</summary>
+          <label>KANAL<select id="chatChannel"></select></label>
+          <ul id="onlineChat" class="online-list" role="log" aria-label="Chatverlauf"></ul>
+          <form id="chatForm" class="online-row">
+            <label>NACHRICHT<input id="chatMessage" maxlength="240" required autocomplete="off"></label>
+            <button class="quiet" type="submit">SENDEN</button>
+          </form>
+          <div class="online-row">
+            <label>SCHNELLNACHRICHT<select id="quickChat">
+              <option>Viel Glück!</option><option>Hallo!</option><option>Gutes Rennen!</option>
+              <option>Gute Runde!</option><option>Sorry!</option><option>Danke!</option>
+            </select></label>
+            <button id="sendQuickChat" class="quiet" type="button">SENDEN</button>
+          </div>
+        </details>
+      </div>
+      <div id="onlineExtras" hidden>
+        <div id="onlineTabs" role="tablist" aria-label="Mehrspieler-Extras">
+          <button id="onlineTabServers" type="button" role="tab" aria-selected="true" aria-controls="onlineServers">Server</button>
+          <button id="onlineTabChat" type="button" role="tab" aria-selected="false" aria-controls="onlineChatTab" tabindex="-1">Chat</button>
+          <button id="onlineTabRanks" type="button" role="tab" aria-selected="false" aria-controls="onlineRanks" tabindex="-1">Rangliste</button>
+          <button id="onlineTabProfile" type="button" role="tab" aria-selected="false" aria-controls="onlineProfile" tabindex="-1">Profil</button>
+        </div>
+        <section id="onlineServers" class="online-tab-panel online-step" role="tabpanel" aria-labelledby="onlineTabServers" tabindex="0">
+          <h3>Server &amp; Favoriten</h3>
+          <form id="directServer" class="online-step">
+            <label>SERVERADRESSE<input id="serverUrl" type="url" required placeholder="https://rennen.example"></label>
+            <div class="online-actions">
+              <button class="quiet" type="submit">ÖFFNEN</button>
+              <button id="saveServer" class="quiet" type="button">FAVORIT SPEICHERN</button>
+            </div>
+          </form>
+          <ul id="savedServers" class="online-list"></ul>
+        </section>
+        <section id="onlineChatTab" class="online-tab-panel" role="tabpanel" aria-labelledby="onlineTabChat" tabindex="0" hidden></section>
+        <section id="onlineRanks" class="online-tab-panel online-step" role="tabpanel" aria-labelledby="onlineTabRanks" tabindex="0" hidden>
+        <h3>Server-Rangliste</h3>
+        <label>WERTUNG<select id="rankBoard"><option value="casual">Freie Rennen</option><option value="elo">Elo · Gesamt</option><option value="season">Elo · Saison</option></select></label>
+        <button id="loadRanks" class="quiet" type="button">RANGLISTE AKTUALISIEREN</button>
+        <p id="rankLabel" role="status"></p>
+        <div class="online-table"><table aria-label="Server-Rangliste"><thead><tr><th>FAHRER</th><th>RENNEN</th><th>SIEGE</th><th>BESTZEIT</th><th>ELO</th></tr></thead><tbody id="rankRows"></tbody></table></div>
+        </section>
+        <section id="onlineProfile" class="online-tab-panel online-step" role="tabpanel" aria-labelledby="onlineTabProfile" tabindex="0" hidden>
+          <div class="online-profile-header">
+            <h3>Gastprofil</h3>
+            <button id="loadProfile" class="quiet" type="button">Aktualisieren</button>
+          </div>
+          <p id="profileText" class="profile-status" role="status">Noch keine Profildaten geladen.</p>
+          <dl id="profileStats" hidden></dl>
+          <section id="profileHistory" class="online-step" hidden>
+            <h4>Letzte Rennen</h4>
+            <div class="online-table"><table aria-label="Meine Online-Rennen"><thead><tr><th>DATUM</th><th>WERTUNG</th><th>POS</th><th>ZEIT</th><th>BESTZEIT</th></tr></thead><tbody id="profileRows"></tbody></table></div>
+          </section>
+        </section>
+      </div>
+    </div>
+  </section>
+  <section id="settings" class="veil" aria-labelledby="settingsTitle" hidden>
+    <div class="dialog">
+      <header><div class="edition overline">SETUP / SYSTEM</div><h2 id="settingsTitle" tabindex="-1">Einstellungen</h2></header>
+      <div class="settings-grid">
+        <div class="settings-column">
+          <section class="settings-card" aria-labelledby="driverSettingsTitle">
+            <h3 id="driverSettingsTitle">Fahrerprofil</h3>
+            <div class="settings-profile">
+              <span id="avatarPreview" class="driver-avatar" aria-hidden="true"></span>
+              <div class="settings-fields">
+                <label>FAHRERNAME<input id="driverName" maxlength="24" placeholder="PLAYER" autocomplete="nickname"></label>
+                <label>PROFILBILD-URL<input id="driverAvatar" type="url" maxlength="512" placeholder="https://…" aria-describedby="avatarHelp"></label>
+              </div>
+            </div>
+            <small id="avatarHelp">Dein Bild wird beim Spielstart direkt vom Anbieter geladen; dabei ist deine IP-Adresse sichtbar. Andere Mitspieler sehen die Bild-URL.</small>
+            <small id="avatarPreviewError" role="status" hidden>Profilbild konnte nicht geladen werden.</small>
+            <label class="check"><input id="externalAvatars" type="checkbox"> Profilbilder anderer Fahrer laden</label>
+          </section>
+          <section class="settings-card" aria-labelledby="driveSettingsTitle">
+            <h3 id="driveSettingsTitle">Steuerung</h3>
+            <label>LENKEMPFINDLICHKEIT<input id="sensitivity" type="range" min="0.5" max="1.5" step="0.1"></label>
+            <label class="check"><input id="assist" type="checkbox"> Automatisches Gas</label>
+          </section>
+        </div>
+        <div class="settings-column">
+          <section class="settings-card" aria-labelledby="displaySettingsTitle">
+            <h3 id="displaySettingsTitle">Darstellung</h3>
+            <label>DESIGN<select id="theme"><option value="apex">Rieshape Motorsport</option><option value="gtk">GTK · Hell</option></select></label>
+            <div class="settings-pair">
+              <label>GRAFIKQUALITÄT<select id="quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option><option>Cinematic</option></select></label>
+              <label>UMGEBUNG<select id="environment"><option value="Clear">Klarer Tag</option><option value="Dawn">Morgendämmerung</option><option value="Sunset">Sonnenuntergang</option><option value="Night">Nacht</option><option value="Overcast">Bewölkt</option><option value="Rain">Regen</option></select></label>
+            </div>
+          </section>
+          <section class="settings-card" aria-labelledby="audioSettingsTitle">
+            <h3 id="audioSettingsTitle">Ton</h3>
+            <label>LAUTSTÄRKE<input id="volume" type="range" min="0" max="1" step="0.05"></label>
+            <label class="check"><input id="audioFx" type="checkbox"> Soundeffekte</label>
+          </section>
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button id="fullscreen" class="quiet" type="button">VOLLBILD UMSCHALTEN</button>
+        <button id="closeSettings" class="primary" type="button">ZURÜCK</button>
+      </div>
+    </div>
+  </section>
+  <section id="results" class="veil" hidden>
+    <div class="dialog result-dialog"><div class="edition overline">KARIERTE FLAGGE</div><h2>Ergebnis</h2>
+      <table><thead><tr><th>POS</th><th>FAHRER</th><th>ZEIT</th><th>BESTE RUNDE</th></tr></thead><tbody id="resultsBody"></tbody></table>
+      <p id="unlock"></p>
+      <p id="onlineSaved" role="status" hidden></p>
+      <p id="teamResult" role="status" hidden></p>
+      <p id="replayStatus" role="status" hidden></p>
+      <button id="downloadReplay" class="quiet" type="button" hidden>REPLAY HERUNTERLADEN</button>
+      <button id="exportResultVideo" class="quiet" type="button" hidden>ALS MP4 SPEICHERN</button>
+      <button id="again" class="primary" type="button">NOCH EIN RENNEN</button>
+      <button id="home" class="quiet" type="button">HAUPTMENÜ</button>
+    </div>
+  </section>
+  <dialog id="videoDialog" aria-labelledby="videoTitle">
+    <div class="dialog">
+      <h2 id="videoTitle">Videoexport</h2>
+      <p id="videoStatus" role="status"></p>
+      <progress id="videoProgress" aria-label="Fortschritt des Videoexports"></progress>
+      <a id="videoDownload" class="quiet" hidden download>MP4 HERUNTERLADEN</a>
+      <button id="videoClose" class="quiet" type="button" autofocus>ABBRECHEN</button>
+    </div>
+  </dialog>
+  <aside id="debug" hidden><h2>F3 / TELEMETRIE</h2><pre id="stats"></pre><div id="debugLayers"></div></aside>
+  <div id="notice" role="status" hidden></div>
+  <noscript>Zum Spielen muss JavaScript aktiviert sein.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

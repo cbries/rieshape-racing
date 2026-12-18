@@ -1,0 +1,25 @@
+:root[data-theme=gtk]{color-scheme:light;color:#18323c;background:#edf5f7;--acid:#006985;--ink:#fff;--muted:#45616c;--panel:#fff;--line:#c5dbe2}
+[data-theme=gtk] #menu{background:linear-gradient(90deg,#f5fafbd9 0%,#f5fafbb5 30%,#f5fafb8c 44%,#f5fafb2e 71%,transparent 86%);gap:10px}
+[data-theme=gtk] .mast,[data-theme=gtk] footer{background:#ffffffda;border:1px solid var(--line);border-radius:8px;padding:8px 14px;letter-spacing:.08em}
+[data-theme=gtk] .emblem{transform:none;background:#006985;color:white;border-radius:4px}
+[data-theme=gtk] h1,[data-theme=gtk] .dialog h2{font-style:normal;letter-spacing:-.06em}
+[data-theme=gtk] #menu :is(label,.overline,.menu-keys,.lead,#liveryName){color:#173b48}
+[data-theme=gtk] #menu h1 span{color:#004f67}
+[data-theme=gtk] .lead,[data-theme=gtk] #liveryName,[data-theme=gtk] kbd,[data-theme=gtk] footer b{color:#254652}
+[data-theme=gtk] .quiet,[data-theme=gtk] .hud-actions button,[data-theme=gtk] select,[data-theme=gtk] input:not([type=checkbox],[type=range]){background:#f2f8fa;color:#173b48;border-color:var(--line)}
+[data-theme=gtk] #chatMessage,[data-theme=gtk] #driverName,[data-theme=gtk] #driverAvatar{background:#f2f8fa;color:#173b48}
+[data-theme=gtk] .quiet:hover,[data-theme=gtk] .hud-actions button:hover{background:#dceef3}
+[data-theme=gtk] .primary{background:#006985;color:white}
+[data-theme=gtk] .primary:hover{background:#00536b}
+[data-theme=gtk] .hud-card,[data-theme=gtk] .map,[data-theme=gtk] .speed,[data-theme=gtk] .standing,[data-theme=gtk] #debug,[data-theme=gtk] #notice{background:#fffffff2;border-color:var(--line);color:#18323c}
+[data-theme=gtk] .hud-card{border-top-color:#0084a5}
+[data-theme=gtk] .hud-card strong,[data-theme=gtk] .driving-help{color:#18323c}
+[data-theme=gtk] .standing li{border-color:var(--line)}
+[data-theme=gtk] .standing li b{color:#35616f}
+[data-theme=gtk] .map canvas{filter:brightness(.59) saturate(.72)}
+[data-theme=gtk] .veil{background:#15344170}
+[data-theme=gtk] #countdown{background:#18323ce0;color:#f5fafb;text-shadow:none}
+[data-theme=gtk] #countdown.go{border-left-color:#78e9cc;color:#78e9cc}
+[data-theme=gtk] #touch button{background:#fff;color:#18323c;border-color:var(--line)}
+[data-theme=gtk] #touch button.pressed{background:#006985;color:white}
+@media(max-width:620px){[data-theme=gtk] #menu{background:linear-gradient(90deg,#f5fafbd9,#f5fafbbd 68%,#f5fafb99)}}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+artifacts/
+.asset-cache/
+data/
+videos/*
+!videos/.gitkeep
+rieshape-*.mp4
+.rieshape-export-*/
+.env
+.env.*
+!.env.example
+*.apex-replay.gz
