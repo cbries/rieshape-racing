@@ -8,6 +8,7 @@ data/
 videos/*
 !videos/.gitkeep
 rieshape-*.mp4
+!/public/rieshape-trailer.mp4
 .rieshape-export-*/
 .env
 .env.*
