@@ -11,6 +11,16 @@ test('RiesApps presents the game and links to the test server', async ({ page })
   });
   await page.goto('http://riesapps.test/');
   await expect(page).toHaveTitle('RiesApps | Rieshape Racing');
+  await expect(page.locator('meta[name="author"]')).toHaveAttribute('content', 'Christian Benjamin Ries');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://riesapps.de/');
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', 'https://riesapps.de/');
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', 'https://riesapps.de/social-preview.png');
+  const structuredData = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '');
+  expect(structuredData).toMatchObject({
+    '@type': 'WebSite',
+    url: 'https://riesapps.de/',
+    author: { '@type': 'Person', name: 'Christian Benjamin Ries' },
+  });
   await expect(page.getByRole('heading', { name: 'Rieshape Racing' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Spiel öffnen' })).toHaveAttribute('href', 'http://37.120.186.227:11337/');
   await expect(page.locator('.app-image')).toHaveJSProperty('complete', true);
