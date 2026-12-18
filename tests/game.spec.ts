@@ -1,0 +1,191 @@
+import { expect, test } from '@playwright/test';
+
+test.describe.configure({ timeout: 90_000 });
+
+test('rendert WebGL, lässt sich fahren und hält die GPU-Ressourcen beim Neustart stabil', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const surfaces = ['asphalt', 'gravel', 'grass'].flatMap(surface =>
+    ['color', 'normal', 'roughness', 'ao'].map(map => page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/assets/materials/${surface}-${map}.jpg`)));
+  await page.goto('/');
+  for (const response of await Promise.all(surfaces)) {
+    expect(response.ok(), response.url()).toBe(true);
+    expect(response.headers()['content-type'], response.url()).toMatch(/^image\/jpeg\b/);
+  }
+  await expect(page.getByRole('heading', { name: 'RIESHAPE RACING' })).toBeVisible();
+  await page.getByRole('button', { name: 'QUELLEN & LIZENZEN' }).click();
+  const credits = page.getByRole('dialog', { name: 'Quellen & Lizenzen' });
+  await expect(credits.getByRole('link', { name: 'CC0 1.0' })).toHaveAttribute('href', 'https://creativecommons.org/publicdomain/zero/1.0/');
+  await page.keyboard.press('Escape');
+  await expect(credits).toBeHidden();
+  await page.locator('#openSettings').click();
+  await expect(page.locator('#assist')).toBeChecked();
+  await page.locator('#closeSettings').click();
+  await expect(page.getByRole('button', { name: 'RENNEN STARTEN' })).toBeEnabled();
+  await expect.poll(() => page.locator('#world').evaluate(canvas => {
+    if (!(canvas instanceof HTMLCanvasElement)) return false;
+    const gl = canvas.getContext('webgl2');
+    return !!gl && !gl.isContextLost() && gl.drawingBufferWidth > 100;
+  }), { timeout: 12_000 }).toBe(true);
+  await page.locator('#mode').selectOption('time');
+  await page.getByRole('button', { name: 'ZEITRENNEN STARTEN' }).click();
+  await expect(page.locator('#countdown')).toBeVisible();
+  await expect(page.locator('#countdown')).toBeHidden({ timeout: 20_000 });
+  await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(50);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(170);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.down('ArrowDown');
+  await expect(page.locator('#gear')).toHaveText('R', { timeout: 12_000 });
+  await expect.poll(async () => Number(await page.locator('#speed').textContent())).toBeGreaterThan(10);
+  await page.keyboard.up('ArrowDown');
+  await page.keyboard.press('KeyC');
+  await expect(page.locator('#cameraName')).toHaveText('COCKPIT');
+  await page.keyboard.press('KeyT');
+  await expect(page.locator('#focus')).toHaveText('AUTOPILOT AKTIV');
+  await page.keyboard.press('F3');
+  await expect(page.locator('#stats')).toContainText('Draw Calls');
+  const counts = async () => {
+    const text = await page.locator('#stats').textContent();
+    return text?.match(/Geometrien \d+ \| Texturen \d+/)?.[0];
+  };
+  const restart = async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Pause' })).toBeVisible();
+    await page.getByRole('button', { name: 'NEUSTART' }).click();
+    await expect(page.locator('#speed')).toHaveText('000');
+    await expect(page.locator('#countdown')).toBeVisible();
+    await expect(page.locator('#focus')).not.toHaveText('AUTOPILOT AKTIV');
+    await page.waitForTimeout(450);
+  };
+  await restart();
+  const first = await counts();
+  expect(first).toMatch(/Geometrien [1-9]/);
+  await restart(); await restart();
+  expect(await counts()).toBe(first);
+  expect(errors).toEqual([]);
+});
+
+test('speichert Einstellungen und startet die automatische Rennregie mit acht Fahrern', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('apex-ridge-v1')) localStorage.setItem('apex-ridge-v1', JSON.stringify({ settings: {}, best: 65.123 }));
+  });
+  await page.goto('/');
+  await expect(page.locator('#record')).toHaveText('1:05.123');
+  await page.locator('#track').selectOption('pine');
+  await expect(page.locator('#trackName')).toHaveText('PINE LOOP');
+  await expect(page.locator('#record')).toHaveText('—');
+  await page.locator('#track').selectOption('summit');
+  await expect(page.locator('#trackName')).toHaveText('SUMMIT RUN');
+  await page.getByRole('button', { name: 'EINSTELLUNGEN' }).click();
+  await page.locator('#quality').selectOption('Low');
+  await page.locator('#theme').selectOption('gtk');
+  await page.locator('#environment').selectOption('Rain');
+  await page.locator('#audioFx').uncheck();
+  await page.locator('#assist').uncheck();
+  await page.reload();
+  await expect(page.locator('#track')).toHaveValue('summit');
+  await expect(page.locator('#distance')).toHaveText('1.35');
+  await page.getByRole('button', { name: 'EINSTELLUNGEN' }).click();
+  await expect(page.locator('#quality')).toHaveValue('Low');
+  await expect(page.locator('#theme')).toHaveValue('gtk');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'gtk');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await expect(page.locator('#environment')).toHaveValue('Rain');
+  await expect(page.locator('#audioFx')).not.toBeChecked();
+  await expect(page.locator('#assist')).not.toBeChecked();
+  await expect(page.locator('#quality option')).toHaveCount(5);
+  await expect(page.locator('#environment option')).toHaveCount(6);
+  await page.locator('#environment').selectOption('Night');
+  await page.getByRole('button', { name: 'ZURÜCK' }).click();
+  await page.locator('#mode').selectOption('watch');
+  await expect(page.locator('#opponents')).toBeDisabled();
+  await page.getByRole('button', { name: 'ÜBERTRAGUNG STARTEN' }).click();
+  await expect(page.locator('#mapTrack')).toHaveText('SUMMIT RUN');
+  await expect(page.locator('#standings li:visible')).toHaveCount(8);
+  await expect(page.locator('#focus')).toContainText('LIVE /');
+  await page.keyboard.press('Escape');
+  await page.locator('#pauseSettings').click();
+  await page.locator('#theme').selectOption('apex');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  expect(errors).toEqual([]);
+});
+
+test('zeigt die gewählte Strecke in der Kinoansicht, ohne die Einstellungen zu überschreiben', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto('/');
+  await page.locator('#track').selectOption('pine');
+  await page.locator('#openSettings').click();
+  await page.locator('#environment').selectOption('Rain');
+  await page.locator('#quality').selectOption('Low');
+  await page.locator('#closeSettings').click();
+  const save = () => page.evaluate(() => localStorage.getItem('apex-ridge-v1'));
+  const before = await save();
+  const open = page.getByRole('button', { name: 'KINOANSICHT' });
+  const cinema = page.getByRole('region', { name: 'Kinoansicht' });
+  const close = cinema.getByRole('button', { name: 'ZURÜCK' });
+  await open.click();
+  await expect(cinema).toContainText('Pine Loop');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cinema).toBeHidden();
+  await expect(open).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 730 });
+  await open.click();
+  await expect(close).toBeInViewport();
+  await close.click();
+  await expect(open).toBeFocused();
+  expect(await save()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('lädt das eigene Profilbild für die breiten Einstellungen vor und zeigt es im Rennstand', async ({ page }) => {
+  const avatar = 'https://example.invalid/racer.svg';
+  const missing = 'https://example.invalid/missing.svg';
+  await page.route(avatar, route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="blue"/></svg>' }));
+  await page.route(missing, route => route.fulfill({ status: 404 }));
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await page.goto('/');
+  await page.locator('#openSettings').click();
+  const dialog = page.locator('#settings .dialog');
+  const desktop = await dialog.boundingBox();
+  expect(desktop?.width).toBeGreaterThan(800);
+  expect(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await page.locator('#driverName').fill('Nora am Berg');
+  const avatarURL = page.locator('#driverAvatar'), preview = page.locator('#avatarPreview');
+  await avatarURL.fill(missing);
+  await avatarURL.press('Tab');
+  await expect(page.locator('#avatarPreviewError')).toBeVisible();
+  await expect(preview).toHaveText('NO');
+  await avatarURL.fill(avatar);
+  await avatarURL.press('Tab');
+  await expect(preview.locator('img')).toBeVisible();
+  await expect(page.locator('#avatarPreviewError')).toBeHidden();
+  await page.locator('#closeSettings').click();
+  const preload = page.waitForResponse(avatar);
+  await page.reload();
+  expect((await preload).ok()).toBe(true);
+  await expect(page.locator('#settings')).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 650 });
+  await page.locator('#openSettings').click();
+  await expect(preview.locator('img')).toBeVisible();
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.locator('#closeSettings').click();
+  await page.locator('#mode').selectOption('time');
+  await page.getByRole('button', { name: 'ZEITRENNEN STARTEN' }).click();
+  const driver = page.locator('#standings li').filter({ hasText: 'Nora am Berg' });
+  await expect(driver).toBeVisible();
+  await expect(driver.locator('img')).toBeVisible();
+  await expect(driver.locator('img')).toHaveAttribute('referrerpolicy', 'no-referrer');
+});

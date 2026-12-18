@@ -1,0 +1,32 @@
+{
+  "name": "apex-ridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "serve": "node server/index.ts",
+    "test": "vitest run",
+    "test:server": "node --test tests/server-check.ts",
+    "test:netem": "APEX_PARENT_NET=$(readlink /proc/self/ns/net) unshare -Urn node tests/netem.ts",
+    "measure:server": "node tests/server-load.ts",
+    "test:browser": "playwright test",
+    "simulate": "node tests/benchmark.ts",
+    "measure:browser": "node tests/browser-benchmark.ts"
+  },
+  "dependencies": {
+    "three": "^0.185.0",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.0",
+    "@types/node": "^22.0.0",
+    "@types/three": "^0.185.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^6.0.0",
+    "vite": "^8.0.0",
+    "vitest": "4.1.12"
+  }
+}

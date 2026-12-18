@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "description": "Locally bundled, CC0 racing-surface PBR materials and reflection HDRI.",
+  "materials": [
+    {
+      "id": "Asphalt024A",
+      "title": "Asphalt 024 A",
+      "source": "ambientCG",
+      "sourceUrl": "https://ambientcg.com/a/Asphalt024A",
+      "author": "ambientCG",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "package": "Asphalt024A_1K-JPG.zip",
+      "packageUrl": "https://ambientcg.com/get?file=Asphalt024A_1K-JPG.zip",
+      "packageBytes": 9282648,
+      "packageSha256": "5cf695677d9023e3f4ad32e930130f18097a2e34172abdb773c6c89b3fc16548",
+      "maps": [
+        {
+          "map": "ao",
+          "file": "public/assets/materials/asphalt-ao.jpg",
+          "bytes": 675167,
+          "sha256": "da11deacabe211e96f7ea232dfa872617ad645a2456506c07161029aa0abb459",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "color",
+          "file": "public/assets/materials/asphalt-color.jpg",
+          "bytes": 1184317,
+          "sha256": "8453e5b4e49d241e1e2d019025dbd1f5ba634177b10856ba66c28defd66f574c",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "normal",
+          "file": "public/assets/materials/asphalt-normal.jpg",
+          "bytes": 2237049,
+          "sha256": "bc778f14d2ca456db047e62ab378e0ccc727bc75852787670c94fbade5471171",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "roughness",
+          "file": "public/assets/materials/asphalt-roughness.jpg",
+          "bytes": 691012,
+          "sha256": "7297813fc8b7ac5ca97b64341eef31f776f698dec99f7627137f57ee5cd976dd",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        }
+      ]
+    },
+    {
+      "id": "Gravel023",
+      "title": "Gravel 023",
+      "source": "ambientCG",
+      "sourceUrl": "https://ambientcg.com/a/Gravel023",
+      "author": "ambientCG",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "package": "Gravel023_1K-JPG.zip",
+      "packageUrl": "https://ambientcg.com/get?file=Gravel023_1K-JPG.zip",
+      "packageBytes": 9879090,
+      "packageSha256": "a00e7fd6246db4ae228473aac14f1bc427bd93f228ebe347a5d6390dd838b0a8",
+      "maps": [
+        {
+          "map": "ao",
+          "file": "public/assets/materials/gravel-ao.jpg",
+          "bytes": 880985,
+          "sha256": "824aa0fe1b043e5dc5c9910767eced24f2cb261e84aed8137a6a5b5dd40fbc60",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "color",
+          "file": "public/assets/materials/gravel-color.jpg",
+          "bytes": 1244622,
+          "sha256": "4992b5322c763fd24a0237da219d3197d00826448e33fb1a11bdf6453219b45b",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "normal",
+          "file": "public/assets/materials/gravel-normal.jpg",
+          "bytes": 2464864,
+          "sha256": "5427ae63407405b6174107861cd1b11a516ce50a23cb9a82dac40e5b788f1418",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "roughness",
+          "file": "public/assets/materials/gravel-roughness.jpg",
+          "bytes": 538605,
+          "sha256": "84e08e6bc9b3d3ac9e737d2d5e7a82427be552b599294baf6f26a6730cd5f279",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        }
+      ]
+    },
+    {
+      "id": "Grass001",
+      "title": "Grass 001",
+      "source": "ambientCG",
+      "sourceUrl": "https://ambientcg.com/a/Grass001",
+      "author": "ambientCG",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "package": "Grass001_1K-JPG.zip",
+      "packageUrl": "https://ambientcg.com/get?file=Grass001_1K-JPG.zip",
+      "packageBytes": 10710313,
+      "packageSha256": "902f447a64171c8099589642d5bf2d1d6e52c40e94d957eb78eae722084b0cfb",
+      "maps": [
+        {
+          "map": "ao",
+          "file": "public/assets/materials/grass-ao.jpg",
+          "bytes": 902486,
+          "sha256": "a5e6e6a1c4329562e99f009313f09e44dd179dedbfb5dd679feeaf17ca122ab9",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "color",
+          "file": "public/assets/materials/grass-color.jpg",
+          "bytes": 1764300,
+          "sha256": "b9b6d61bc3b6137b868a3447eef18737896acd26d58fe2f4b83ce8c0e9d3f8ad",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "normal",
+          "file": "public/assets/materials/grass-normal.jpg",
+          "bytes": 2338245,
+          "sha256": "eef0b56db5f00a6fcb3d0e0f8463e4e141e88aa85b26527a04d617b75a4ab5d2",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        },
+        {
+          "map": "roughness",
+          "file": "public/assets/materials/grass-roughness.jpg",
+          "bytes": 823623,
+          "sha256": "8810effd44756341170d551501b7d0c645dc2395dbce46a8c7f1e61045258a06",
+          "modified": "Original 1K JPG PBR map; used locally without external requests."
+        }
+      ]
+    }
+  ],
+  "hdri": {
+    "id": "kloofendal_48d_partly_cloudy",
+    "title": "Kloofendal 48d Partly Cloudy",
+    "source": "Poly Haven",
+    "sourceUrl": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy",
+    "author": "Greg Zaal",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_1k.hdr",
+    "downloadBytes": 1637206,
+    "downloadMd5": "ee096fe9e26ce29d8f110b5ba0579011",
+    "file": "public/assets/hdri/kloofendal_48d_partly_cloudy_1k.hdr",
+    "bytes": 1637206,
+    "sha256": "5477b7dbb2aea4a6947cb36b96339c119f90bf36a03b039af3254b5e6a22896d",
+    "modified": "Original 1K Radiance HDR; color and light are handled by Three.js."
+  }
+}
