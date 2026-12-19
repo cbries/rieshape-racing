@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
+import { defaultOptions, Race } from '../src/game/race.ts';
 import { maxCars, parseServer, record, snapshotCar, stateWire } from '../src/net/protocol.ts';
 import type { Snapshot } from '../src/net/protocol.ts';
 import { RemoteRace } from '../src/net/remote-race.ts';
-import { Track } from '../src/track/track.ts';
+import { STEP } from '../src/physics/physics.ts';
+import { Track, trackVersion } from '../src/track/track.ts';
 import { controls } from '../src/vehicles/car.ts';
 
 function grid() {
@@ -28,6 +30,34 @@ test('predicts the selected slot immediately and snaps back to a distant authori
   remote.present(1051, 0, true, sample, () => ++seq, 20);
   expect(remote.race.player.x).toBe(corrected[1].x);
   expect(remote.race.player.speed).toBe(0);
+});
+
+test('samples controls against the evolving predicted local car', () => {
+  const { remote, state } = grid();
+  const speeds: number[] = [];
+  remote.receive(state, 1000);
+  remote.present(1050, 0.05, true, car => {
+    speeds.push(car.speed);
+    return { ...controls(), throttle: 1 };
+  }, () => 1, 20);
+  expect(speeds.length).toBeGreaterThan(1);
+  expect(speeds.at(-1)).toBeGreaterThan(speeds[0]);
+});
+
+test('predicts a wet Nordschleife start with the same moving shower as the server', () => {
+  const track = new Track('nordschleife');
+  const server = new Race(track, { ...defaultOptions, opponents: 0, environment: 'Rain' }, 0);
+  const remote = new RemoteRace(track, { type: 'grid', id: 'rain', slot: 0, count: 1, laps: 3, seed: 1, watching: false,
+    track: track.id, revision: trackVersion(track.id), environment: 'Rain' });
+  remote.receive({ type: 'state', id: 'rain', tick: 1, ack: 0, clock: 0, countdown: 0, finished: false,
+    cars: server.cars.map(snapshotCar), order: [0] }, 1000);
+  const input = { ...controls(), throttle: 1 };
+  for (let i = 0; i < 6; i++) server.step(input);
+  remote.present(1050, 6 * STEP, true, () => input, () => 1, 20);
+  expect(remote.race.player.speed).toBeCloseTo(server.player.speed, 10);
+  expect(server.gripAt(0, 0)).toBeCloseTo(server.gripAt(track.length, 0), 10);
+  expect(server.gripAt(0, 0)).not.toBeCloseTo(server.gripAt(0, 60));
+  expect(server.gripAt(0, 0)).not.toBeCloseTo(server.gripAt(5000, 0));
 });
 
 test('ignores stale snapshots and stops remote extrapolation within 75 ms', () => {

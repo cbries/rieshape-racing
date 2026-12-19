@@ -4,9 +4,12 @@ import type { Difficulty } from '../ai/driver.ts';
 import { isEnvironment, isFormat, isStage, isTeamMode } from '../game/rules.ts';
 import type { Environment, Format, Stage, Team, TeamMode } from '../game/rules.ts';
 import { validAvatar } from '../game/identity.ts';
+import { isTrack, trackVersion } from '../track/track.ts';
+import type { TrackId } from '../track/track.ts';
 
-export const protocolVersion = 2;
-export const simulationVersion = 3;
+export const protocolVersion = 3;
+export const simulationVersion = 4;
+export const maxRaceSeconds = 24_000;
 export const socketPath = '/race-socket';
 export const roomCode = /^[A-F0-9]{10}$/;
 export const validToken = /^[a-f0-9]{64}$/;
@@ -20,13 +23,15 @@ export interface ChatLine {
   channel: Channel; author: string | null; name: string; text: string; time: number;
 }
 export interface RoomRules {
+  track: TrackId;
   format: Format; capacity: number; fill: boolean; environment: Environment; contact: boolean; teams: TeamMode;
 }
 
 export type ClientMessage =
   | { type: 'hello'; protocol: number; simulation: number; token?: string }
-  | { type: 'list' | 'leave' | 'start' | 'profile' }
-  | { type: 'ranks'; board: Board }
+  | { type: 'list' | 'leave' | 'start' }
+  | { type: 'profile'; track?: TrackId }
+  | { type: 'ranks'; board: Board; track?: TrackId }
   | ({ type: 'create'; name: string; title: string; private: boolean; laps: number; bots: number; difficulty: Difficulty; ranked: boolean;
     recording?: boolean; password?: string; avatar?: string } & Partial<RoomRules>)
   | { type: 'quick'; name: string; avatar?: string }
@@ -43,6 +48,7 @@ export interface Snapshot {
   finished: boolean; cars: SnapshotCar[]; order: number[]; gaps?: (number | null)[];
 }
 export interface RoomInfo extends RoomRules {
+  revision: string;
   id: string; title: string; players: number; phase: 'lobby' | 'race' | 'results';
   laps: number; bots: number; difficulty: Difficulty; ranked: boolean; spectators: number; recording: boolean; locked: boolean;
   stage?: Stage;
@@ -59,6 +65,7 @@ export interface Profile {
 }
 export interface Grid {
   type: 'grid'; id: string; slot: number; count: number; laps: number; seed: number; watching: boolean;
+  track?: TrackId; revision?: string;
   stage?: Stage; environment?: Environment; contact?: boolean; teams?: Team[]; avatars?: (string | null)[];
 }
 export type ServerMessage =
@@ -73,8 +80,8 @@ export type ServerMessage =
   | { type: 'history'; channel: Channel; lines: ChatLine[] }
   | { type: 'chatCleared' }
   | { type: 'notice'; text: string }
-  | { type: 'ranks'; board: Board; season: string; ranks: Rank[] }
-  | { type: 'profile'; profile: Profile }
+  | { type: 'ranks'; board: Board; season: string; ranks: Rank[]; track?: TrackId }
+  | { type: 'profile'; profile: Profile; track?: TrackId }
   | { type: 'pong'; time: number; online?: number }
   | { type: 'error'; message: string };
 
@@ -98,6 +105,7 @@ function chatLine(data: unknown): data is ChatLine {
     text(data.name, 24) && text(data.text, 240) && within(data.time, 0, 8.64e15);
 }
 export const validBoard = (value: unknown): value is Board => value === 'casual' || value === 'elo' || value === 'season';
+const optionalTrack = (value: unknown): value is TrackId | undefined => value === undefined || isTrack(value);
 const inputControls = (value: unknown): value is Controls => record(value) && within(value.throttle, 0, 1) &&
   within(value.brake, 0, 1) && within(value.steer, -1, 1) && typeof value.handbrake === 'boolean';
 
@@ -110,12 +118,15 @@ export function parseClient(data: unknown): ClientMessage | undefined {
           (data.token === undefined || token(data.token)))
         return { type, protocol: data.protocol, simulation: data.simulation, token: data.token };
       return;
-    case 'list': case 'leave': case 'start': case 'profile': return { type };
+    case 'list': case 'leave': case 'start': return { type };
+    case 'profile':
+      if (optionalTrack(data.track)) return { type, track: data.track };
+      return;
     case 'ranks':
-      if (validBoard(data.board)) return { type, board: data.board };
+      if (validBoard(data.board) && optionalTrack(data.track)) return { type, board: data.board, track: data.track };
       return;
     case 'create':
-      if (text(data.name, 24) && validAvatar(data.avatar) && text(data.title, 48) && typeof data.private === 'boolean' &&
+      if (optionalTrack(data.track) && text(data.name, 24) && validAvatar(data.avatar) && text(data.title, 48) && typeof data.private === 'boolean' &&
           integer(data.laps, 1, 8) && integer(data.bots, 0, maxCars - 1) &&
           difficulty(data.difficulty) && typeof data.ranked === 'boolean' &&
           (data.recording === undefined || typeof data.recording === 'boolean') && password(data.password) &&
@@ -124,7 +135,7 @@ export function parseClient(data: unknown): ClientMessage | undefined {
           (data.contact === undefined || typeof data.contact === 'boolean') && (data.teams === undefined || isTeamMode(data.teams)))
         return { type, name: data.name.trim(), avatar: data.avatar, title: data.title.trim(), private: data.private, laps: data.laps,
           bots: data.bots, difficulty: data.difficulty, ranked: data.ranked, recording: data.recording, password: data.password,
-          format: data.format, capacity: data.capacity, fill: data.fill, environment: data.environment, contact: data.contact, teams: data.teams };
+          track: data.track, format: data.format, capacity: data.capacity, fill: data.fill, environment: data.environment, contact: data.contact, teams: data.teams };
       return;
     case 'quick':
       if (text(data.name, 24) && validAvatar(data.avatar)) return { type, name: data.name.trim(), avatar: data.avatar };
@@ -159,8 +170,9 @@ const numbers = (data: Record<string, unknown>, keys: readonly string[]) =>
   keys.every(key => typeof data[key] === 'number' && Number.isFinite(data[key]));
 const pose = ['x', 'y', 'z', 'h'] as const;
 const carNumbers = [...pose, 'vx', 'vz', 'yaw', 'speed', 'slip', 'steer', 'progress', 'laps', 'lapStart', 'last', 'distanceOnLap',
-  'collision', 'offTrack', 'resets', 'offTime', 'gear', 'rpm', 'wheel', 'prevWheel'] as const;
-const surfaces = ['asphalt', 'gravel', 'grass'] as const;
+  'collision', 'offTrack', 'resets', 'offTime', 'gear', 'rpm', 'wheel', 'prevWheel', 'vy', 'air', 'compression', 'draft',
+  'sector', 'sectorStart', 'sectorTime', 'section', 'sectionStart', 'sectionTime'] as const;
+const surfaces = ['asphalt', 'gravel', 'grass', 'concrete'] as const;
 const quantize = (value: number) => Math.round(value * 100_000) / 100_000;
 export function stateWire(state: Omit<Snapshot, 'ack'>) {
   const { cars, ...header } = state;
@@ -168,7 +180,7 @@ export function stateWire(state: Omit<Snapshot, 'ack'>) {
     car.name, car.color, car.mass, car.best, car.finish, surfaces.indexOf(car.surface),
     quantize(car.input.throttle), quantize(car.input.brake), quantize(car.input.steer), car.input.handbrake,
     car.projection.index, quantize(car.projection.s), quantize(car.projection.y), quantize(car.projection.lateral),
-    ...pose.map(key => quantize(car.prev[key])), ...carNumbers.map(key => quantize(car[key])),
+    ...pose.map(key => quantize(car.prev[key])), ...carNumbers.map(key => quantize(car[key])), car.retired,
   ]) }).slice(0, -1);
 }
 const optionalTime = (value: unknown) => value === null || within(value, 0, Number.MAX_SAFE_INTEGER);
@@ -177,16 +189,16 @@ function validCar(value: unknown): value is SnapshotCar {
     typeof value.color === 'string' && /^#[\da-f]{6}$/i.test(value.color) && text(value.name, 24) && within(value.mass, 100, 5000) &&
     record(value.prev) && numbers(value.prev, pose) && record(value.projection) &&
     numbers(value.projection, ['s', 'y', 'lateral']) && integer(value.projection.index, 0, 100_000) &&
-    inputControls(value.input) && optionalTime(value.best) && optionalTime(value.finish) &&
-    (value.surface === 'asphalt' || value.surface === 'grass' || value.surface === 'gravel');
+    inputControls(value.input) && optionalTime(value.best) && optionalTime(value.finish) && typeof value.retired === 'boolean' &&
+    surfaces.some(surface => surface === value.surface);
 }
 function unpackCar(value: unknown, id: number): SnapshotCar | undefined {
-  if (!Array.isArray(value) || value.length !== 14 + pose.length + carNumbers.length) return;
+  if (!Array.isArray(value) || value.length !== 15 + pose.length + carNumbers.length) return;
   const wire: unknown[] = value;
   const [name, color, mass, best, finish, surface, throttle, brake, steer, handbrake, index, s, y, lateral] = wire;
   if (!integer(surface, 0, surfaces.length - 1)) return;
   const car: Record<string, unknown> = {
-    id, name, color, mass, best, finish, surface: surfaces[surface],
+    id, name, color, mass, best, finish, surface: surfaces[surface], retired: wire.at(-1),
     input: { throttle, brake, steer, handbrake }, projection: { index, s, y, lateral },
     prev: { x: wire[14], y: wire[15], z: wire[16], h: wire[17] },
   };
@@ -194,7 +206,8 @@ function unpackCar(value: unknown, id: number): SnapshotCar | undefined {
   if (validCar(car)) return car;
 }
 function roomInfo(data: unknown): data is RoomInfo {
-  return record(data) && code(data.id) && text(data.title, 48) && integer(data.players, 0, maxCars) &&
+  return record(data) && isTrack(data.track) && data.revision === trackVersion(data.track) &&
+    code(data.id) && text(data.title, 48) && integer(data.players, 0, maxCars) &&
     integer(data.bots, 0, maxCars - data.players) && integer(data.spectators, 0, maxCars) && integer(data.laps, 1, 8) &&
     difficulty(data.difficulty) && typeof data.ranked === 'boolean' && typeof data.recording === 'boolean' && typeof data.locked === 'boolean' &&
     isFormat(data.format) && integer(data.capacity, 2, maxCars) && data.bots + data.players <= data.capacity &&
@@ -230,12 +243,12 @@ export function parseServer(data: unknown): ServerMessage | undefined {
     case 'state': {
       const { cars, order, tick, ack, countdown, clock, finished, gaps } = data;
       if (id(data.id) && integer(tick, 0, Number.MAX_SAFE_INTEGER) && seqNumber(ack) &&
-          within(countdown, 0, 10) && within(clock, 0, 3600) && typeof finished === 'boolean' &&
+          within(countdown, 0, 10) && within(clock, 0, maxRaceSeconds) && typeof finished === 'boolean' &&
           Array.isArray(cars) && cars.length > 0 && cars.length <= maxCars &&
           Array.isArray(order) && order.length === cars.length && new Set(order).size === cars.length &&
           order.every((slot): slot is number => integer(slot, 0, cars.length - 1)) &&
           (gaps === undefined || Array.isArray(gaps) && gaps.length === cars.length &&
-            gaps.every((gap): gap is number | null => gap === null || within(gap, 0, 3600)))) {
+            gaps.every((gap): gap is number | null => gap === null || within(gap, 0, maxRaceSeconds)))) {
         const decoded = cars.map(unpackCar);
         if (decoded.every((car): car is SnapshotCar => car !== undefined))
           return { type, id: data.id, tick, ack, countdown, clock, finished, cars: decoded, order, gaps };
@@ -256,6 +269,7 @@ export function parseServer(data: unknown): ServerMessage | undefined {
       return;
     case 'grid':
       if (id(data.id) && integer(data.count, 1, maxCars) && integer(data.slot, 0, data.count - 1) &&
+          (data.track === undefined && data.revision === undefined || isTrack(data.track) && data.revision === trackVersion(data.track)) &&
           integer(data.laps, 1, 8) && integer(data.seed, 0, 2 ** 31 - 1) && typeof data.watching === 'boolean' &&
           (data.stage === undefined || isStage(data.stage)) && (data.environment === undefined || isEnvironment(data.environment)) &&
           (data.contact === undefined || typeof data.contact === 'boolean') &&
@@ -263,7 +277,7 @@ export function parseServer(data: unknown): ServerMessage | undefined {
           (data.avatars === undefined || Array.isArray(data.avatars) && data.avatars.length === data.count &&
             data.avatars.every(value => value === null || typeof value === 'string' && validAvatar(value))))
         return { type, id: data.id, count: data.count, slot: data.slot, laps: data.laps, seed: data.seed, watching: data.watching,
-          stage: data.stage, environment: data.environment, contact: data.contact, teams: data.teams, avatars: data.avatars };
+          track: data.track, revision: data.revision, stage: data.stage, environment: data.environment, contact: data.contact, teams: data.teams, avatars: data.avatars };
       return;
     case 'saved': case 'replay':
       if (id(data.id) && typeof data.ok === 'boolean') return { type, id: data.id, ok: data.ok };
@@ -281,12 +295,12 @@ export function parseServer(data: unknown): ServerMessage | undefined {
       if (text(data.text, 160)) return { type, text: data.text };
       return;
     case 'ranks':
-      if (validBoard(data.board) && typeof data.season === 'string' && seasonId.test(data.season) &&
+      if (optionalTrack(data.track) && validBoard(data.board) && typeof data.season === 'string' && seasonId.test(data.season) &&
           Array.isArray(data.ranks) && data.ranks.length <= 50 && data.ranks.every(rank))
-        return { type, board: data.board, season: data.season, ranks: data.ranks };
+        return { type, board: data.board, season: data.season, ranks: data.ranks, track: data.track };
       return;
     case 'profile':
-      if (profile(data.profile)) return { type, profile: data.profile };
+      if (profile(data.profile) && optionalTrack(data.track)) return { type, profile: data.profile, track: data.track };
       return;
     case 'pong':
       if (within(data.time, 0, Number.MAX_SAFE_INTEGER) &&

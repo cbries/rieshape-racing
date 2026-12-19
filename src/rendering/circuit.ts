@@ -3,6 +3,8 @@ import { random } from '../core/math.ts';
 import { gridSlot } from '../track/track.ts';
 import type { Track } from '../track/track.ts';
 import { batch } from './batch.ts';
+import { Eifel } from './eifel.ts';
+import { FinishFlag } from './finish-flag.ts';
 import { landscape } from './landscape.ts';
 import { StartLights } from './start-lights.ts';
 
@@ -171,15 +173,13 @@ export function circuitSurfaces(anisotropy: number, manager: T.LoadingManager) {
   return { asphalt, gravel, grass, pitAsphalt, sideMaterial, rock };
 }
 
-export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeof circuitSurfaces>) {
-  const { asphalt, gravel, grass, pitAsphalt, sideMaterial, rock } = surfaces;
-  const accent = track.id === 'pine' ? '#ffd384' : track.id === 'summit' ? '#a4e7ff' : '#bcff48';
-  const paintWhite = paint(0xe4f6ed), red = paint(0xfa4648), steel = paint(0x82959c, 0.34, 0.6);
-  const zinc = paint(0xc8d4d7, 0.36, 0.55), railValley = paint(0x60727a, 0.5, 0.48);
+function arcadeRoad(track: Track, group: T.Group, surfaces: ReturnType<typeof circuitSurfaces>,
+  paintWhite: T.Material, steel: T.Material, zinc: T.Material) {
+  const { asphalt, gravel, grass, sideMaterial, rock } = surfaces;
+  const red = paint(0xfa4648), railValley = paint(0x60727a, 0.5, 0.48);
   for (const material of [steel, zinc, railValley]) material.side = T.DoubleSide;
   const railProfile = [[0.08, 0.49], [-0.08, 0.56], [-0.09, 0.65], [0.07, 0.72],
     [-0.09, 0.80], [-0.08, 0.89], [0.08, 0.96]];
-  const dark = paint(0x16252d);
   landscape(track, group, rock);
   const dirt = new T.PlaneGeometry(2300, 2300);
   dirt.rotateX(-Math.PI / 2);
@@ -231,11 +231,24 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
     }
   }
   group.add(posts, markers);
+}
 
+export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeof circuitSurfaces>) {
+  const { pitAsphalt } = surfaces;
+  const accent = track.id === 'pine' ? '#ffd384' : track.id === 'summit' ? '#a4e7ff' : '#bcff48';
+  const paintWhite = paint(0xe4f6ed), steel = paint(0x82959c, 0.34, 0.6);
+  const zinc = paint(0xc8d4d7, 0.36, 0.55), dark = paint(0x16252d);
+  const obj = new T.Object3D(), point = { x: 0, y: 0, z: 0, h: 0 };
+  const n = track.nodes.length;
+  const stream = track.id === 'nordschleife' ? new Eifel(track, group, surfaces) : undefined;
+  if (!stream) arcadeRoad(track, group, surfaces, paintWhite, steel, zinc);
   const grid = new T.Group(); group.add(grid);
   track.point(0, 0, point); grid.position.set(point.x, point.y, point.z); grid.rotation.y = point.h;
+  const square = stream ? track.width / 8 : 1.03;
   for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) {
-    box(grid, (i + j) % 2 ? paintWhite : dark, (i - 7.5) * 1.03, 0.05, j * 0.52, 1.03, 0.035, 0.52);
+    const l = (i - 7.5) * square;
+    box(grid, (i + j) % 2 ? paintWhite : dark, l, 0.055 + track.at(0).bank * l + track.at(0).grade * j * 0.52,
+      j * 0.52, square, 0.035, 0.52);
   }
   const markings: number[] = [];
   const mark = (s: number, lateral: number, length: number, width: number) => {
@@ -246,8 +259,8 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
       markings.push(point.x, point.y + 0.038, point.z);
     }
   };
-  for (let i = 0; i < 8; i++) {
-    const { s, lateral } = gridSlot(i, 8);
+  for (let i = 0; i < (stream ? 16 : 8); i++) {
+    const { s, lateral } = gridSlot(i, 8, track);
     mark(s + 2.45, lateral, 0.17, 2.7);
     for (const side of [-1, 1]) mark(s + 1.88, lateral + side * 1.28, 1.2, 0.14);
   }
@@ -265,6 +278,23 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
   startLights.group.position.set(0, 5.23, 2.86);
   startLights.group.rotation.x = -0.16;
   grid.add(startLights.group);
+  const finishFlag = new FinishFlag();
+  finishFlag.group.position.set(9.3, 3.1, 1.8);
+  grid.add(finishFlag.group);
+
+  if (stream) {
+    const control = new T.Group();
+    track.point(-19, -14, point);
+    control.position.set(point.x, point.y, point.z); control.rotation.y = point.h;
+    box(control, zinc, 0, 1.2, 0, 6, 7, 32);
+    box(control, dark, 3.1, 3.7, 0, 0.2, 1.55, 31);
+    box(control, paintWhite, 0, 4.94, 0, 7.9, 0.46, 33);
+    const sign = new T.Mesh(new T.PlaneGeometry(6, 1.5), label('T13', '#254038', accent));
+    sign.position.set(3.3, 1.95, 0); sign.rotation.y = Math.PI / 2;
+    control.add(sign); group.add(control);
+    batch(grid, true);
+    return { startLights, finishFlag, stream };
+  }
 
   strip(track, group, -26, -17, -0.08, pitAsphalt, () => true, -0.08, -22, 57);
   strip(track, group, -25.5, -25.3, -0.035, paintWhite, i => i % 3 !== 0, -0.035, -22, 57);
@@ -362,5 +392,5 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
     }
   }
 
-  return startLights;
+  return { startLights, finishFlag, stream };
 }

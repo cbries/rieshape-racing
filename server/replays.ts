@@ -3,7 +3,7 @@ import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { replayExtension, replayLimit, writeReplayFrame, writeReplayHeader } from '../src/net/replay.ts';
+import { replayExtension, replayInterval, replayLimit, writeReplayFrame, writeReplayHeader } from '../src/net/replay.ts';
 import type { Grid, Snapshot } from '../src/net/protocol.ts';
 
 export class ReplayStore {
@@ -21,8 +21,8 @@ export class ReplayStore {
     await this.prune();
   }
   path(id: string) { return resolve(this.directory, `${id}${replayExtension}`); }
-  record(grid: Grid, state: Omit<Snapshot, 'ack'>) {
-    return new Recording(resolve(this.directory, `${grid.id}.part`), this.path(grid.id), grid, state);
+  record(grid: Grid, state: Omit<Snapshot, 'ack'>, seconds: number) {
+    return new Recording(resolve(this.directory, `${grid.id}.part`), this.path(grid.id), grid, state, seconds);
   }
   async prune() {
     if (this.pruning) return;
@@ -48,11 +48,13 @@ export class Recording {
   private readonly partial: string;
   private readonly target: string;
   private readonly zero: number;
+  private readonly interval: number;
   private total: number;
   private last = -Infinity;
   private failed = false;
-  constructor(partial: string, target: string, grid: Grid, state: Omit<Snapshot, 'ack'>) {
+  constructor(partial: string, target: string, grid: Grid, state: Omit<Snapshot, 'ack'>, seconds: number) {
     this.partial = partial; this.target = target; this.zero = state.tick;
+    this.interval = replayInterval(grid.count, seconds);
     this.done = pipeline(this.output, createWriteStream(partial, { mode: 0o600, flags: 'wx' })).then(() => !this.failed, err => {
       if (!this.failed) console.error('Replay konnte nicht geschrieben werden:', err);
       this.failed = true;
@@ -64,7 +66,7 @@ export class Recording {
   }
 
   frame(state: Omit<Snapshot, 'ack'>) {
-    if (this.failed || !state.finished && state.tick - this.last < 12) return;
+    if (this.failed || !state.finished && state.tick - this.last < this.interval) return;
     const bytes = writeReplayFrame(state, this.zero);
     this.total += bytes.length;
     if (this.total > replayLimit || this.output.writableLength > 256 * 1024) {

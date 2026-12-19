@@ -102,12 +102,19 @@ describe('120-Hz-Simulation', () => {
     }
   });
 
-  it.each(['pine', 'summit'] as const)('hat keine sich kreuzenden Leitplanken auf %s', id => {
+  it.each(['pine', 'summit', 'nordschleife'] as const)('hat keine sich kreuzenden Leitplanken auf %s', id => {
     const localTrack = new Track(id), point = { x: 0, y: 0, z: 0, h: 0 };
-    const rails = [-localTrack.barrier, localTrack.barrier].map(side =>
-      localTrack.nodes.map(node => ({ ...localTrack.point(node.s, side, point) })));
-    const segments = rails.flatMap(rail => rail.map((a, i) => [a, rail[(i + 1) % rail.length]] as const));
-    expect(segments.some(([a, b], i) => segments.some(([c, d], j) => j > i && crosses(a, b, c, d)))).toBe(false);
+    const rails = [-1, 1].map(side =>
+      localTrack.nodes.map(node => ({ ...localTrack.point(node.s, side * node.rail, point) })));
+    const segments = rails.flatMap(rail => rail.map((a, i) => {
+      const b = rail[(i + 1) % rail.length];
+      return { a, b, min: Math.min(a.x, b.x), max: Math.max(a.x, b.x) };
+    })).sort((a, b) => a.min - b.min);
+    for (const [i, { a, b, max }] of segments.entries()) {
+      for (let j = i + 1; j < segments.length && segments[j].min <= max; j++) {
+        if (crosses(a, b, segments[j].a, segments[j].b)) throw new Error(`Kreuzung bei ${a.x}, ${a.z}`);
+      }
+    }
   });
 });
 

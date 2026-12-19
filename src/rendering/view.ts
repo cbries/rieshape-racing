@@ -7,10 +7,11 @@ import { Overlay } from '../debug/overlay.ts';
 import type { Race } from '../game/race.ts';
 import type { Track } from '../track/track.ts';
 import { Atmosphere } from './atmosphere.ts';
-import { environments } from '../game/rules.ts';
+import { environments, shower } from '../game/rules.ts';
 import type { Environment } from '../game/rules.ts';
 import { circuit, circuitSurfaces } from './circuit.ts';
 import { Effects } from './effects.ts';
+import { showFinishFlag } from './finish-flag.ts';
 import { Garage } from './garage.ts';
 import { startCue } from './start-lights.ts';
 
@@ -30,7 +31,7 @@ export class View {
   private readonly screen: HTMLCanvasElement;
   private readonly circuitMaterials: ReturnType<typeof circuitSurfaces>;
   private readonly terrain = new T.Group();
-  private startLights: ReturnType<typeof circuit>;
+  private circuit: ReturnType<typeof circuit>;
   private track: Track;
   private readonly frustum = new T.Frustum();
   private readonly matrix = new T.Matrix4();
@@ -63,7 +64,7 @@ export class View {
     this.atmosphere = new Atmosphere(this.scene, this.renderer, manager);
     this.circuitMaterials = circuitSurfaces(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), manager);
     this.track = track;
-    this.startLights = circuit(track, this.terrain, this.circuitMaterials);
+    this.circuit = circuit(track, this.terrain, this.circuitMaterials);
     this.debug = new Overlay(track);
     this.scene.add(this.terrain, this.garage.group, this.effects.group, this.debug.root);
     this.quality('Medium');
@@ -88,6 +89,7 @@ export class View {
 
   reset(race: Race) {
     if (this.track.id !== race.track.id) {
+      this.circuit.stream?.dispose();
       const geometries = new Set<T.BufferGeometry>(), materials = new Set<T.Material>(), textures = new Set<T.Texture>();
       const shared = new Set<T.Material>(Object.values(this.circuitMaterials));
       for (const root of [this.terrain, this.debug.root]) root.traverse(object => {
@@ -105,7 +107,8 @@ export class View {
       this.scene.remove(this.debug.root);
       const { enabled } = this.debug;
       this.track = race.track;
-      this.startLights = circuit(this.track, this.terrain, this.circuitMaterials);
+      this.circuit = circuit(this.track, this.terrain, this.circuitMaterials);
+      this.environment(race.options.environment ?? 'Clear');
       this.debug = new Overlay(this.track);
       this.debug.enabled.splice(0, enabled.length, ...enabled);
       this.scene.add(this.debug.root);
@@ -142,13 +145,31 @@ export class View {
       if (next !== this.scale) { this.scale = next; this.width = 0; }
     }
     this.resize();
-    this.garage.update(race.cars, alpha, presentation === 'grid' ? race.track : undefined);
+    this.garage.update(race.cars, alpha, presentation === 'grid' ? race.track : undefined, race.track);
+    const ghost = race.options.mode === 'time' && race.player.lapStart >= 0
+      ? race.ghost?.pose(race.track, race.clock - race.player.lapStart) : undefined;
+    this.garage.ghost.visible = !!ghost;
+    if (ghost) {
+      this.garage.ghost.position.set(ghost.x, ghost.y + 0.035, ghost.z);
+      this.garage.ghost.rotation.set(ghost.pitch, ghost.h, ghost.roll, 'YXZ');
+    }
     const reducedMotion = this.reducedMotion.matches;
     this.director.update(race, this.garage, dt, presentation, this.total, reducedMotion);
-    this.atmosphere.update(this.garage.views[this.director.focus].root.position, this.camera.position, reducedMotion ? 0 : this.total);
-    this.effects.update(race.cars, race.track, alpha, dt, this.level, this.camera.position, advanceEffects);
+    const subject = race.cars[this.director.focus];
     this.debug.update(race, debug);
-    this.startLights.update(presentation === 'race' ? startCue(race) : undefined);
+    this.circuit.stream?.update(subject, this.camera.position, this.level, this.debug.chunks);
+    let wet = 1;
+    if (this.circuit.stream && race.options.environment === 'Rain') {
+      wet = shower(subject.projection.s, race.track.length, race.clock);
+      this.circuitMaterials.asphalt.roughness = 0.79 - 0.55 * wet;
+      this.circuitMaterials.asphalt.clearcoat = 0.08 + 0.8 * wet;
+      if (this.scene.fog instanceof T.FogExp2) this.scene.fog.density = 0.0026 + 0.0031 * wet;
+    }
+    this.atmosphere.update(this.garage.views[this.director.focus].root.position, this.camera.position, reducedMotion ? 0 : this.total);
+    this.effects.update(race.cars, race.track, alpha, dt, this.level, this.camera.position, advanceEffects, wet);
+    this.circuit.startLights.update(presentation === 'race' ? startCue(race) : undefined);
+    this.circuit.finishFlag.update(presentation === 'race' && showFinishFlag(race, race.cars[this.director.focus]),
+      race.clock, reducedMotion);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -163,6 +184,7 @@ export class View {
   }
 
   get renderScale() { return this.recording ? 1 : this.ratio * this.scale; }
+  get chunks() { return this.circuit.stream?.chunks; }
   private resize() {
     const width = this.recording ? videoWidth : this.screen.clientWidth;
     const height = this.recording ? videoHeight : this.screen.clientHeight;

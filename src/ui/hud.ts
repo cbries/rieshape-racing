@@ -6,6 +6,7 @@ import type { View } from '../rendering/view.ts';
 import type { Track } from '../track/track.ts';
 import { maxCars } from '../vehicles/car.ts';
 import { updateAvatar } from './avatar.ts';
+import { profile, route } from './track-map.ts';
 
 export function element<T extends HTMLElement>(id: string, type: { new(): T }): T {
   const node = document.getElementById(id);
@@ -19,6 +20,12 @@ export const formatTime = (seconds: number) => {
   return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
 };
 const pad = (n: number) => String(n).padStart(2, '0');
+
+export function lapLabel(race: Race, slot: number) {
+  const laps = race.cars[slot].laps;
+  const lap = race.options.mode === 'practice' ? laps + 1 : Math.min(laps + 1, race.options.laps);
+  return `${pad(lap)} / ${race.options.mode === 'practice' ? '∞' : pad(race.options.laps)}`;
+}
 
 export class Hud {
   private readonly speed = byId('speed');
@@ -35,10 +42,11 @@ export class Hud {
   private readonly fx = byId('speedfx');
   private readonly standings = byId('standings');
   private readonly map: CanvasRenderingContext2D;
-  private outline = new Path2D();
-  private mapScale = 1;
-  private mapOffsetX = 0;
-  private mapOffsetY = 0;
+  private route!: ReturnType<typeof route>;
+  private readonly section = byId('sectionName');
+  private readonly split = byId('sectionTime');
+  private readonly sector = byId('sectorTime');
+  private readonly graph = element('debugProfile', HTMLCanvasElement);
   private readonly rows: { li: HTMLLIElement; rank: HTMLElement; name: Text; icon: HTMLElement; gap: HTMLElement }[] = [];
   private readonly avatar: (race: Race, slot: number) => string | undefined;
 
@@ -58,22 +66,11 @@ export class Hud {
     }
   }
   setTrack(track: Track) {
-    const xs = track.nodes.map(p => p.x), zs = track.nodes.map(p => p.z);
-    const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
-    const { width, height } = this.map.canvas, margin = 28;
-    this.mapScale = Math.min(width / (maxX - minX + margin * 2), height / (maxZ - minZ + margin * 2));
-    this.mapOffsetX = width / 2 - (maxX + minX) * this.mapScale / 2;
-    this.mapOffsetY = height / 2 - (maxZ + minZ) * this.mapScale / 2;
-    this.outline = new Path2D();
-    track.nodes.forEach((p, i) => {
-      if (i === 0) this.outline.moveTo(this.mapX(p.x), this.mapY(p.z));
-      else this.outline.lineTo(this.mapX(p.x), this.mapY(p.z));
-    });
-    this.outline.closePath();
+    const { width, height } = this.map.canvas;
+    this.route = route(track, width, height, track.sections.length ? 18 : 25);
+    byId('sectionInfo').hidden = byId('mapCredit').hidden = !track.sections.length;
     byId('mapTrack').textContent = track.name.toUpperCase();
   }
-  private mapX(x: number) { return this.mapOffsetX + x * this.mapScale; }
-  private mapY(z: number) { return this.mapOffsetY + z * this.mapScale; }
 
   startSignal(cue: StartCue) {
     if (cue === undefined) {
@@ -88,15 +85,26 @@ export class Hud {
     if (this.count.hidden) this.count.hidden = false;
   }
 
+  updateLap(race: Race, focus: number) {
+    const text = lapLabel(race, focus);
+    if (this.lap.textContent !== text) this.lap.textContent = text;
+  }
+
   update(race: Race, view: View, frame: number, debug: boolean, paused: boolean, replay = false,
     gaps?: readonly (number | null)[]) {
     const car = race.cars[view.director.focus];
+    const ring = race.track.id === 'nordschleife';
+    if (ring) {
+      this.section.textContent = race.track.sectionAt(car.projection.s);
+      const previous = race.track.sections.at(car.section - 1);
+      this.split.textContent = previous && car.sectionTime ? `${previous.name} · ${formatTime(car.sectionTime)}` : '';
+      this.sector.textContent = `${Math.round(car.y)} m · ` + (car.sector ? `S${car.sector} ${formatTime(car.sectorTime)}` :
+        `${(car.projection.s / 1000).toFixed(2).replace('.', ',')} km`);
+    }
     const kmh = Math.abs(car.speed) * 3.6;
     this.speed.textContent = String(Math.round(kmh)).padStart(3, '0');
     this.gear.textContent = car.gear === -1 ? 'R' : String(car.gear);
     this.place.textContent = `${pad(race.order.indexOf(car) + 1)} / ${pad(race.cars.length)}`;
-    const lap = race.options.mode === 'practice' ? car.laps + 1 : Math.min(car.laps + 1, race.options.laps);
-    this.lap.textContent = `${pad(lap)} / ${race.options.mode === 'practice' ? '∞' : pad(race.options.laps)}`;
     this.lapTime.textContent = formatTime(car.lapStart < 0 ? 0 : race.clock - car.lapStart);
     this.best.textContent = formatTime(car.best);
     this.focus.textContent = race.options.mode === 'watch' || race.spectating ? `${replay ? 'REPLAY' : 'LIVE'} / ${car.name}` :
@@ -114,25 +122,35 @@ export class Hud {
       if (row.name.data !== other.name) row.name.data = other.name;
       updateAvatar(row.icon, other.name, this.avatar(race, other.id));
       const gap = gaps ? gaps[i] ?? undefined : race.gap(race.order[0], other);
-      row.gap.textContent = i === 0 ? 'LEAD' : gap === undefined ? '—' : `+${gap.toFixed(1)} s`;
+      row.gap.textContent = other.retired ? 'DNF' : i === 0 ? 'LEAD' : gap === undefined ? '—' : `+${gap.toFixed(1)} s`;
     }
     this.map.clearRect(0, 0, this.map.canvas.width, this.map.canvas.height);
     this.map.lineJoin = 'round';
-    this.map.strokeStyle = '#819ba172'; this.map.lineWidth = 6; this.map.stroke(this.outline);
-    this.map.strokeStyle = '#c9ebe9a3'; this.map.lineWidth = 2; this.map.stroke(this.outline);
+    const { x, y, outline } = this.route;
+    this.map.strokeStyle = '#819ba172'; this.map.lineWidth = ring ? 8 : 12; this.map.stroke(outline);
+    this.map.strokeStyle = '#c9ebe9e3'; this.map.lineWidth = ring ? 3 : 4; this.map.stroke(outline);
     for (const c of race.cars) {
-      this.map.beginPath(); this.map.arc(this.mapX(c.x), this.mapY(c.z), c === car ? 4.6 : 3.2, 0, Math.PI * 2);
-      this.map.fillStyle = c === car ? '#dfff99' : c.color; this.map.fill();
+      if (c === car || c.retired) continue;
+      this.map.beginPath(); this.map.arc(x(c.x), y(c.z), ring ? 5 : 6.4, 0, Math.PI * 2);
+      this.map.fillStyle = c.color; this.map.fill();
     }
+    this.map.beginPath(); this.map.arc(x(car.x), y(car.z), 9, 0, Math.PI * 2);
+    this.map.fillStyle = '#dfff99'; this.map.fill();
     if (debug) this.debug(race, view, frame);
   }
   debug(race: Race, view: View, frame: number) {
     view.sampleVisible();
+    const car = race.cars[view.director.focus], s = car.projection.s, p = race.track.at(s);
+    this.graph.hidden = !view.chunks;
+    if (!this.graph.hidden) profile(race.track, this.graph, s);
     this.stat.textContent = [
       `FPS ${(1000 / frame).toFixed(1)}  |  Frame ${frame.toFixed(2)} ms`,
       `Draw Calls ${view.renderer.info.render.calls}  |  Sichtbar ${view.visible}  |  Render ${view.renderScale.toFixed(2)}×`,
       `Physik ${race.physicsMs.toFixed(2)} ms  |  KI ${race.aiMs.toFixed(2)} ms (HUD-Intervall)`,
       `Geometrien ${view.renderer.info.memory.geometries} | Texturen ${view.renderer.info.memory.textures}`,
+      ...(view.chunks ? [`Chunks ${view.chunks} | ${race.track.sectionAt(s)} · ${Math.round(s)} m`,
+        `Steigung ${(p.grade * 100).toFixed(1)} % | Quer ${(race.track.crossfall(p, car.projection.lateral) * 100).toFixed(1)} % | KI-Ziel ${Math.round(p.speed * 3.6)} km/h`,
+        `${car.surface} · Grip ${race.gripAt(s).toFixed(2)} | Federweg ${car.compression.toFixed(2)} | Flug ${car.air.toFixed(2)} s`] : []),
       ...race.cars.map(c => {
         const ai = race.drivers[c.id];
         return `#${c.id + 11}  ${Math.round(c.speed * 3.6)} km/h  ${!c.id && !race.autoplay ? 'manuell' :

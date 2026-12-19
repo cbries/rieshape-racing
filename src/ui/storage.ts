@@ -3,7 +3,8 @@ import type { Quality } from '../rendering/view.ts';
 import { environments } from '../game/rules.ts';
 import type { Environment } from '../game/rules.ts';
 import type { Mode } from '../game/race.ts';
-import { isTrack, trackIds } from '../track/track.ts';
+import { isTrack, trackIds, trackVersion } from '../track/track.ts';
+import { validTrace } from '../game/ghost.ts';
 import type { TrackId } from '../track/track.ts';
 import { validAvatar, validDriverName } from '../game/identity.ts';
 
@@ -13,8 +14,10 @@ export type Theme = typeof themes[number];
 export interface Result { track: TrackId; mode: Mode; position: number; time: number; best: number; date: number }
 export interface DriverProfile { name: string; avatar?: string; externalAvatars: boolean }
 export interface Saved {
-  settings: { quality: Quality; environment: Environment; theme: Theme; volume: number; effects: boolean; sensitivity: number; assist: boolean };
+  settings: { quality: Quality; environment: Environment; theme: Theme; volume: number; effects: boolean; sensitivity: number; assist: boolean; childMode: boolean };
   track: TrackId;
+  ringRevision: string;
+  ghost?: number[];
   bestByTrack: Partial<Record<TrackId, number>>;
   results: Result[];
   unlocked: number[];
@@ -22,8 +25,9 @@ export interface Saved {
 }
 const key = 'apex-ridge-v1';
 const defaultSaved = (): Saved => ({
-  settings: { quality: 'Medium', environment: 'Clear', theme: 'apex', volume: 0.55, effects: true, sensitivity: 1, assist: true },
-  track: 'ridge', bestByTrack: {}, results: [], unlocked: [0, 1, 2, 3, 4, 5], driver: { name: '', externalAvatars: false },
+  settings: { quality: 'Medium', environment: 'Clear', theme: 'apex', volume: 0.55, effects: true, sensitivity: 1, assist: true, childMode: false },
+  track: 'nordschleife', ringRevision: trackVersion('nordschleife'), bestByTrack: {}, results: [], unlocked: [0, 1, 2, 3, 4, 5],
+  driver: { name: '', externalAvatars: false },
 });
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
 const scalar = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -57,6 +61,7 @@ export function load(notify: (message: string) => void): Saved {
     if (scalar(data.settings.sensitivity, 0.5, 1.5)) saved.settings.sensitivity = data.settings.sensitivity;
     if (typeof data.settings.effects === 'boolean') saved.settings.effects = data.settings.effects;
     if (typeof data.settings.assist === 'boolean') saved.settings.assist = data.settings.assist;
+    if (typeof data.settings.childMode === 'boolean') saved.settings.childMode = data.settings.childMode;
     if (isTrack(data.track)) saved.track = data.track;
     if (scalar(data.best, 0, Infinity)) saved.bestByTrack.ridge = data.best;
     if (record(data.bestByTrack)) for (const id of trackIds) {
@@ -65,6 +70,10 @@ export function load(notify: (message: string) => void): Saved {
     }
     if (Array.isArray(data.results))
       saved.results = data.results.filter(isResult).slice(0, 20).map(result => ({ ...result, track: result.track ?? 'ridge' }));
+    if (data.ringRevision !== saved.ringRevision) {
+      delete saved.bestByTrack.nordschleife;
+      saved.results = saved.results.filter(result => result.track !== 'nordschleife');
+    } else if (validTrace(data.ghost)) saved.ghost = data.ghost;
     if (Array.isArray(data.unlocked)) for (const color of data.unlocked)
       if (scalar(color, 6, 7) && Number.isInteger(color) && !saved.unlocked.includes(color)) saved.unlocked.push(color);
   } catch (error) {

@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a22">
-  <meta name="description" content="RiesApps stellt Rieshape Racing vor: ein 3D-Arcade-Rennspiel für den Browser.">
+  <meta name="description" content="Fahre die Nürburgring-Nordschleife in Rieshape Racing direkt im Browser. 20,832 km durch die Eifel, allein oder online mit Freunden.">
   <meta name="author" content="Christian Benjamin Ries">
   <link rel="canonical" href="https://cbries.github.io/rieshape-racing/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="RiesApps">
   <meta property="og:title" content="RiesApps | Rieshape Racing">
-  <meta property="og:description" content="Drei Rennstrecken. Dein Rennen beginnt im Browser.">
+  <meta property="og:description" content="Fahre die Nürburgring-Nordschleife in Rieshape Racing direkt im Browser. 20,832 km durch die Eifel, allein oder online mit Freunden.">
   <meta property="og:url" content="https://cbries.github.io/rieshape-racing/">
   <meta property="og:locale" content="de_DE">
   <meta property="og:image" content="https://cbries.github.io/rieshape-racing/social-preview.png">
@@ -20,7 +20,7 @@
   <meta property="og:image:alt" content="Rieshape Racing: stilisierte Rennstrecke in den Bergen">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="RiesApps | Rieshape Racing">
-  <meta name="twitter:description" content="Drei Rennstrecken. Dein Rennen beginnt im Browser.">
+  <meta name="twitter:description" content="Fahre die Nürburgring-Nordschleife in Rieshape Racing direkt im Browser. 20,832 km durch die Eifel, allein oder online mit Freunden.">
   <meta name="twitter:image" content="https://cbries.github.io/rieshape-racing/social-preview.png">
   <meta name="twitter:image:alt" content="Rieshape Racing: stilisierte Rennstrecke in den Bergen">
   <script type="application/ld+json">
@@ -29,7 +29,7 @@
       "@type": "WebSite",
       "name": "RiesApps",
       "url": "https://cbries.github.io/rieshape-racing/",
-      "description": "RiesApps stellt Rieshape Racing vor: ein 3D-Arcade-Rennspiel für den Browser.",
+      "description": "Fahre die Nürburgring-Nordschleife in Rieshape Racing direkt im Browser. 20,832 km durch die Eifel, allein oder online mit Freunden.",
       "inLanguage": "de",
       "image": "https://cbries.github.io/rieshape-racing/social-preview.png",
       "author": {
@@ -55,16 +55,27 @@
     .eyebrow { color: #67dfce; font-size: .75rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
     h1 { font-size: clamp(2.6rem, 7vw, 5rem); letter-spacing: -.065em; line-height: 1.03; max-width: 13ch; margin: .8rem 0 1.1rem; }
     .intro { color: #b7c8c8; font-size: 1.1rem; line-height: 1.7; max-width: 54ch; }
+    .intro a, .note a { display: inline-block; text-underline-offset: .2em; }
+    .intro a { color: #67dfce; }
     .app { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; margin-top: 3rem; border: 1px solid #ffffff24; border-radius: 1rem; background: #18272f; }
     .app-video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; align-self: center; background: #101a22; }
     .app-content { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(1.5rem, 4vw, 3rem); }
     h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -.04em; margin: .5rem 0; }
-    .app-content p { color: #b7c8c8; line-height: 1.65; }
+    .app-content p, #nordschleife p { color: #b7c8c8; line-height: 1.65; }
     .button { display: inline-block; margin-top: .75rem; padding: .9rem 1.3rem; border-radius: .45rem; background: #67dfce; color: #102124; font-weight: 750; text-decoration: none; }
     .button:hover { background: #a1f2e4; }
     .note { font-size: .82rem; }
+    #nordschleife { margin-top: clamp(3rem, 7vw, 5rem); scroll-margin-top: 2rem; }
+    #nordschleife p:not(.note) { max-width: 74ch; }
+    .screenshots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 1.75rem 0; }
+    .screenshots figure { margin: 0; }
+    .screenshots a { display: block; border-radius: .75rem; cursor: zoom-in; }
+    .screenshots a:hover { outline: 2px solid #67dfce; outline-offset: 3px; }
+    .screenshots img { display: block; width: 100%; height: auto; border-radius: inherit; }
+    .screenshots figcaption { margin-top: .85rem; font-weight: 650; }
+    .screenshots .eyebrow { display: block; margin-bottom: .25rem; }
     footer { border-top: 1px solid #ffffff24; padding: 1.5rem 0 2rem; }
-    @media (max-width: 700px) { .app { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) { .app, .screenshots { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -76,7 +87,7 @@
     <main>
       <p class="eyebrow">Willkommen bei RiesApps</p>
       <h1>Ideen, die im Browser leben.</h1>
-      <p class="intro">Hier findest du Apps und Projekte von RiesApps. Den Anfang macht ein Rennspiel für deinen Browser.</p>
+      <p class="intro">Mit Rieshape Racing fährst du die komplette <a href="#nordschleife">Nürburgring-Nordschleife</a> direkt im Browser.</p>
       <article class="app">
         <video class="app-video" controls autoplay muted loop playsinline preload="auto" poster="social-preview.png" width="1280" height="720" aria-label="Rieshape Racing: Gameplay-Trailer ohne Ton">
           <source src="rieshape-trailer.mp4" type="video/mp4">
@@ -85,12 +96,41 @@
         <div class="app-content">
           <span class="eyebrow">Browser-Spiel · Testserver</span>
           <h2>Rieshape Racing</h2>
-          <p>Ein 3D-Arcade-Rennspiel mit drei Strecken, Zeitrennen und Mehrspieler. Fahre allein oder starte ein Rennen mit anderen.</p>
+          <p>Ein 3D-Arcade-Rennspiel mit vier Strecken. Fahre gegen die Uhr, gegen die KI oder online gegen Freunde.</p>
           <p class="note">Gameplay-Trailer ohne Ton.</p>
           <a class="button" href="http://37.120.186.227:11337/">Spiel öffnen <span aria-hidden="true">→</span></a>
           <p class="note">Das Spiel läuft auf einem externen Testserver über unverschlüsseltes HTTP.</p>
         </div>
       </article>
+      <section id="nordschleife" aria-labelledby="ring-title">
+        <span class="eyebrow">Eifel · 20,832 km · 73 Kurven</span>
+        <h2 id="ring-title">Nürburgring Nordschleife</h2>
+        <p>Beim ersten Start ist die Nordschleife schon ausgewählt. Lerne die Strecke im freien Training kennen. In der <strong>Green Hell Challenge</strong> hast du genau eine Runde, um sieben KI-Experten zu schlagen.</p>
+        <div class="screenshots">
+          <figure>
+            <a href="nordschleife/t13.webp">
+              <img src="nordschleife/t13.webp" width="1440" height="810" loading="lazy" alt="Acht Rennwagen stehen in zwei Reihen an der Startlinie bei T13">
+            </a>
+            <figcaption><span class="eyebrow">km 0,0</span>Start und Ziel an T13</figcaption>
+          </figure>
+          <figure>
+            <a href="nordschleife/karussell.webp">
+              <img src="nordschleife/karussell.webp" width="1440" height="810" loading="lazy" alt="Ein roter Wagen folgt einem blauen über die steilen Betonplatten im Karussell">
+            </a>
+            <figcaption><span class="eyebrow">km 12,0</span>Caracciola-Karussell</figcaption>
+          </figure>
+          <figure>
+            <a href="nordschleife/pflanzgarten.webp">
+              <img src="nordschleife/pflanzgarten.webp" width="1440" height="810" loading="lazy" alt="Zwei Rennwagen fahren im Morgenlicht über die Kuppe am Pflanzgarten">
+            </a>
+            <figcaption><span class="eyebrow">km 15,7</span>Sprunghügel am Pflanzgarten</figcaption>
+          </figure>
+        </div>
+        <p class="note">Screenshots aus Rieshape Racing · Inoffizielle Rekonstruktion<br>
+          Streckenverlauf © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>) ·
+          Höhen © GeoBasis-DE / LVermGeoRP 2026, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>, <a href="https://www.lvermgeo.rlp.de/">www.lvermgeo.rlp.de</a> [Daten bearbeitet]
+        </p>
+      </section>
     </main>
     <footer>RiesApps · Rieshape Racing</footer>
   </div>

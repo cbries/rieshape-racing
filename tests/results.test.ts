@@ -58,6 +58,17 @@ test('preserves casual history and commits each ranked result only once per boar
     expect(await request({ type: 'profile', player: 'a' })).toMatchObject({
       profile: { races: 2, wins: 2, metres: 1300, seconds: 127, history: [{ ranked: true }, { ranked: false }] },
     });
+    const track = 'nordschleife';
+    const ring = { ...race, track, rows: [{ ...win, best: 620, time: 623, seconds: 623, metres: 20832 }, dnf] } satisfies ResultJob;
+    await request({ ...ring, id: 'ring-1' });
+    await request({ ...ring, id: 'ring-2', season: null });
+    for (const board of ['casual', 'season', 'elo'] as const) {
+      expect(await request({ type: 'ranks', track, board, season: 'Winter' })).toMatchObject({
+        track, ranks: [{ races: 1, best: 620, rating: board === 'casual' ? null : 1516 }, { best: null }],
+      });
+    }
+    expect(await request({ type: 'profile', track, player: 'a' })).toMatchObject({ profile: { races: 2, best: 620, rating: 1516 } });
+    expect(await request({ type: 'profile', player: 'a' })).toMatchObject({ profile: { races: 2, best: 59, rating: 1516 } });
   } finally {
     await worker.terminate();
     await rm(directory, { recursive: true, force: true });

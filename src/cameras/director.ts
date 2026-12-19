@@ -34,17 +34,20 @@ export class Director {
   update(race: Race, garage: Garage, dt: number, presentation: Presentation, elapsed: number, reducedMotion = false) {
     const menu = presentation !== 'race';
     const auto = !menu && (race.options.mode === 'watch' || race.spectating) && this.auto;
-    if (auto && race.clock >= this.nextCut) {
+    if (auto && (race.clock >= this.nextCut || race.cars[this.focus].retired)) {
       this.nextCut = race.clock + 6.5;
-      const subject = race.order.find(c => {
+      const active = race.order.filter(c => !c.retired);
+      const subject = active.find(c => {
         const ai = race.drivers[c.id];
         return c.collision > 0 || ai.state.startsWith('pass') || ai.ttc < 1;
-      }) ?? race.order[Math.floor(race.clock / 6.5) % Math.min(3, race.cars.length)];
+      }) ?? active[Math.floor(race.clock / 6.5) % Math.min(3, active.length)] ?? race.player;
       this.focus = subject.id;
       this.mode = race.clock < 1 ? 0 : [5, 0, 4, 2][Math.floor(race.clock / 6.5) % 4];
       race.track.point(subject.projection.s + 55, 22 * (Math.floor(race.clock / 6.5) % 2 ? -1 : 1), this.site);
       this.snap = true;
     } else if (!auto) {
+      if (race.spectating && race.player.retired)
+        race.playerSlot = race.order.find(c => !c.retired)?.id ?? race.playerSlot;
       this.focus = race.playerSlot;
       if (this.mode !== this.index || this.snap) race.track.point(race.player.projection.s + 50, 22, this.site);
       this.mode = this.index;
@@ -53,12 +56,14 @@ export class Director {
     const h = view.root.rotation.y, fx = Math.sin(h), fz = Math.cos(h);
     const speed = clamp(Math.abs(car.speed) / 57, 0, 1);
     const pace = reducedMotion ? 0 : speed * (2 - speed);
-    this.aim.set(x + fx * 7, y + 1.15, z + fz * 7);
+    const slope = race.track.id === 'nordschleife' ? -Math.tan(view.root.rotation.x) : 0;
+    this.aim.set(x + fx * 7, y + 1.15 + 7 * slope, z + fz * 7);
     const mode = this.mode;
-    garage.showAll();
+    garage.showAll(race.cars);
     const wideGrid = presentation === 'grid' && this.camera.aspect >= 1.35;
     if (presentation === 'grid') {
-      race.track.point(wideGrid ? -0.75 : 2, wideGrid ? 8.7 : 2.4, this.site);
+      const surveyed = race.track.id === 'nordschleife';
+      race.track.point(surveyed ? 4 : wideGrid ? -0.75 : 2, wideGrid ? (surveyed ? 6 : 8.7) : 2.4, this.site);
       race.track.point(-13, wideGrid ? -0.8 : -1.6, this.gridTarget);
       this.position.set(this.site.x, this.site.y + (wideGrid ? 2.65 : 3.3), this.site.z);
       this.aim.set(this.gridTarget.x, this.gridTarget.y + (wideGrid ? 2.35 : 2.05), this.gridTarget.z);
@@ -68,11 +73,11 @@ export class Director {
       const shift = this.camera.aspect > 1.35 ? 4.7 : 0;
       this.aim.set(x + fx * 1.5 + fz * shift, y + 1.2, z + fz * 1.5 - fx * shift);
     } else if (mode === 0) {
-      this.position.set(x - fx * 7.5 + car.yaw * fz * 1.2, y + 3.5 - 1.05 * pace, z - fz * 7.5 - car.yaw * fx * 1.2);
+      this.position.set(x - fx * 7.5 + car.yaw * fz * 1.2, y + 3.5 - 1.05 * pace - 7.5 * slope, z - fz * 7.5 - car.yaw * fx * 1.2);
     } else if (mode >= 1 && mode <= 3) {
       const distance = [0, 0.07, 0.9, 2.15][mode], height = [0, 1.25, 0.94, 0.53][mode];
-      this.position.set(x + fx * distance, y + height, z + fz * distance);
-      this.aim.set(x + fx * 35, y + height + 0.05, z + fz * 35);
+      this.position.set(x + fx * distance, y + height + distance * slope, z + fz * distance);
+      this.aim.set(x + fx * 35, y + height + 0.05 + 35 * slope, z + fz * 35);
       if (mode === 1) view.roof.visible = false;
     } else if (mode === 4) {
       this.position.set(x - 20, y + 49, z - 22); this.aim.set(x, y, z);

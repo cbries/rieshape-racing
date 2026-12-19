@@ -4,10 +4,12 @@ import { Sound } from './audio/engine.ts';
 import { blend } from './core/math.ts';
 import { layers } from './debug/overlay.ts';
 import { Race, defaultOptions } from './game/race.ts';
+import { LapGhost } from './game/ghost.ts';
 import { validAvatar, validDriverName } from './game/identity.ts';
 import type { RaceOptions } from './game/race.ts';
-import { environments, stageNames, teamNames } from './game/rules.ts';
+import { environmentNames, environments, stageNames, teamNames } from './game/rules.ts';
 import { Input } from './input/input.ts';
+import { childAssist } from './input/child-assist.ts';
 import { RemoteRace } from './net/remote-race.ts';
 import { Playback } from './net/replay-player.ts';
 import { readReplay, replayExtension } from './net/replay.ts';
@@ -18,10 +20,12 @@ import { STEP } from './physics/physics.ts';
 import { View, qualities } from './rendering/view.ts';
 import { startCue } from './rendering/start-lights.ts';
 import { isTrack, layouts, Track, trackIds } from './track/track.ts';
+import type { TrackId } from './track/track.ts';
 import { updateAvatar } from './ui/avatar.ts';
 import { byId, element, formatTime, Hud } from './ui/hud.ts';
 import { Online } from './ui/online.ts';
 import { load, save, themes } from './ui/storage.ts';
+import { previewMap, profile } from './ui/track-map.ts';
 import { controls, liveries } from './vehicles/car.ts';
 
 function boot() {
@@ -47,7 +51,8 @@ function boot() {
   const saved = load(notify);
   const ridge = new Track();
   let selectedTrack = saved.track === 'ridge' ? ridge : new Track(saved.track);
-  let race = new Race(selectedTrack, { ...defaultOptions });
+  const gridTrack = (id: TrackId = 'ridge') => id === 'ridge' ? ridge : id === selectedTrack.id ? selectedTrack : new Track(id);
+  let race = new Race(selectedTrack, { ...defaultOptions, environment: saved.settings.environment });
   const canvas = element('world', HTMLCanvasElement), view = new View(canvas, selectedTrack);
   const hud = new Hud(selectedTrack, (subject, slot) => {
     if (!remote && !playback && slot === 0 && subject.options.mode !== 'watch') return saved.driver.avatar;
@@ -127,10 +132,12 @@ function boot() {
   }
   view.quality(saved.settings.quality);
   view.environment(saved.settings.environment);
+  for (const environment of environments) select('environment').add(new Option(environmentNames[environment], environment));
   applySettings();
   field('volume').value = String(saved.settings.volume); field('audioFx').checked = saved.settings.effects;
   field('sensitivity').value = String(saved.settings.sensitivity); field('assist').checked = saved.settings.assist;
-  for (const id of ['quality', 'environment', 'theme', 'volume', 'audioFx', 'sensitivity', 'assist']) byId(id).addEventListener('change', () => {
+  field('childMode').checked = saved.settings.childMode;
+  for (const id of ['quality', 'environment', 'theme', 'volume', 'audioFx', 'sensitivity', 'assist', 'childMode']) byId(id).addEventListener('change', () => {
     const quality = qualities.find(v => v === select('quality').value);
     if (!quality) { notify('Ungültige Grafikqualität.'); return; }
     const environment = environments.find(v => v === select('environment').value);
@@ -138,14 +145,18 @@ function boot() {
     const theme = themes.find(v => v === select('theme').value);
     if (!theme) { notify('Ungültiges Design.'); return; }
     if (quality !== saved.settings.quality) view.quality(quality);
-    if (environment !== saved.settings.environment && !remote && !playback) view.environment(environment);
+    if (environment !== saved.settings.environment && !remote && !playback) {
+      race.options.environment = environment;
+      view.environment(environment);
+    }
     saved.settings = {
       quality, environment, theme, volume: field('volume').valueAsNumber, effects: field('audioFx').checked,
-      sensitivity: field('sensitivity').valueAsNumber, assist: field('assist').checked,
+      sensitivity: field('sensitivity').valueAsNumber, assist: field('assist').checked, childMode: field('childMode').checked,
     };
     applySettings(); save(saved, notify);
   });
   for (const id of trackIds) trackSelect.add(new Option(layouts[id].name, id));
+  element('trackData', HTMLAnchorElement).href = new URL('./track/nordschleife.json', import.meta.url).href;
   trackSelect.value = saved.track;
   trackSelect.addEventListener('change', () => {
     const id = trackSelect.value;
@@ -156,13 +167,21 @@ function boot() {
     preview(); trackSummary(); save(saved, notify);
   });
   function preview() {
-    race = new Race(selectedTrack, { ...defaultOptions, color });
+    race = new Race(selectedTrack, { ...defaultOptions, color, environment: saved.settings.environment });
+    hud.setTrack(selectedTrack);
     view.reset(race);
   }
   function trackSummary() {
     byId('trackName').textContent = selectedTrack.name.toUpperCase();
-    byId('distance').textContent = (selectedTrack.length / 1000).toFixed(2);
+    const ring = selectedTrack.id === 'nordschleife';
+    byId('distance').textContent = ring ? (selectedTrack.length / 1000).toFixed(3).replace('.', ',') : (selectedTrack.length / 1000).toFixed(2);
     byId('record').textContent = formatTime(saved.bestByTrack[selectedTrack.id] ?? Infinity);
+    byId('ringCard').hidden = !ring;
+    if (ring) {
+      previewMap(selectedTrack, element('ringPreview', HTMLCanvasElement));
+      profile(selectedTrack, element('ringProfile', HTMLCanvasElement));
+      byId('ringBest').textContent = byId('record').textContent;
+    }
   }
   for (let n = 0; n < 8; n++) opponents.add(new Option(String(n), String(n)));
   opponents.value = '7';
@@ -223,13 +242,15 @@ function boot() {
     }
   }
   function start(options: RaceOptions, track = selectedTrack) {
-    begin(new Race(track, options));
+    const next = new Race(track, { ...options, environment: saved.settings.environment });
+    if (track.id === 'nordschleife' && options.mode !== 'watch') next.ghost = new LapGhost(saved.ghost);
+    begin(next);
   }
   function enterGrid(grid: Grid) {
     if (remote?.id === grid.id) { remote.resync(); return; }
     if (!settings.hidden) settingsOpen(false);
     playback = undefined; replayAvailable = false;
-    remote = new RemoteRace(ridge, grid);
+    remote = new RemoteRace(gridTrack(grid.track), grid);
     byId('onlineSaved').textContent = 'Noch nicht gespeichert.';
     byId('replayStatus').textContent = 'Aufzeichnung läuft.';
     begin(remote.race);
@@ -325,6 +346,7 @@ function boot() {
     savedLaps = race.player.laps;
     const id = race.track.id;
     if (!race.assisted && race.options.mode !== 'watch' && race.player.best < (saved.bestByTrack[id] ?? Infinity)) {
+      if (race.ghost) saved.ghost = race.ghost.best = race.ghost.completed;
       saved.bestByTrack[id] = race.player.best; save(saved, notify);
     }
   }
@@ -340,6 +362,9 @@ function boot() {
       body.append(tr);
     }
     unlock.textContent = '';
+    byId('challengeResult').hidden = !race.options.challenge;
+    if (race.options.challenge) byId('challengeResult').textContent = pos === 1 && !race.assisted && !race.player.resets
+      ? 'Green Hell: Challenge bestanden!' : 'Challenge verpasst: Gewinne ohne Autopilot, Kindermodus oder Zurücksetzen.';
     const teamGrid = (remote ?? playback?.presenter)?.grid;
     const teamResult = byId('teamResult');
     teamResult.hidden = !teamGrid?.teams;
@@ -363,6 +388,10 @@ function boot() {
     switchScene('results'); byId('again').focus();
   }
   swatches(); syncForm(); switchScene('menu'); view.reset(race);
+  byId('ringChallenge').onclick = () => {
+    if (selectedTrack.id === 'nordschleife')
+      start({ mode: 'race', difficulty: 'Expert', laps: 1, opponents: 7, seed: ++seed, color, challenge: true });
+  };
   element('setup', HTMLFormElement).addEventListener('submit', event => {
     event.preventDefault();
     const chosen = mode.value, grade = difficulty.value;
@@ -385,7 +414,8 @@ function boot() {
     ['cam', () => { byId('cam').blur(); action('camera'); }],
     ['spectateNext', () => {
       byId('spectateNext').blur();
-      race.playerSlot = (view.director.focus + 1) % race.cars.length;
+      const next = race.cars.find(car => !car.retired && car.id > view.director.focus) ?? race.cars.find(car => !car.retired);
+      if (next) race.playerSlot = next.id;
       view.director.auto = false;
       view.director.reset();
       byId('autoBtn').setAttribute('aria-pressed', 'false');
@@ -483,7 +513,7 @@ function boot() {
     try {
       const reader = await readReplay(replay);
       if (scene !== 'menu' || online.visible || remote) { notify('Zum Öffnen eines Replays ins Hauptmenü wechseln.'); return; }
-      playback = new Playback(ridge, reader);
+      playback = new Playback(gridTrack(reader.grid.track), reader);
       seek.max = String(playback.duration);
       playback.draw(0); begin(playback.presenter.race);
     } catch (error) {
@@ -540,7 +570,11 @@ function boot() {
       }
     } else if (remote) {
       const { connection } = online;
-      remote.present(now, dt, connection.connected, () => running && !byId('raceChat').contains(document.activeElement) ? input.sample(STEP) : idle,
+      remote.present(now, dt, connection.connected, car => {
+        if (!running || byId('raceChat').contains(document.activeElement) || race.spectating) return idle;
+        const sampled = input.sample(STEP);
+        return saved.settings.childMode ? childAssist(sampled, car, race.track, race.gripAt(car.projection.s)) : sampled;
+      },
         message => connection.steer(message), connection.snapshotHz);
       if (race.finished && scene !== 'results') {
         if (!settings.hidden) settingsOpen(false);
@@ -550,7 +584,10 @@ function boot() {
       race.profile = debug;
       accumulator += dt;
       while (accumulator >= STEP) {
-        race.step(input.sample(STEP)); accumulator -= STEP;
+        const sampled = input.sample(STEP);
+        const helping = saved.settings.childMode && !race.autoplay && race.options.mode !== 'watch';
+        if (helping && race.countdown === 0 && !race.finished) race.assisted = true;
+        race.step(helping ? childAssist(sampled, race.player, race.track, race.gripAt(race.player.projection.s)) : sampled); accumulator -= STEP;
       }
       updateRecords();
       if (race.finished) finish();
@@ -561,7 +598,10 @@ function boot() {
       view.render(race, running && !remote && !playback ? accumulator / STEP : 1, gap, presentation,
         debug && presentation !== 'grid' && !recording, running);
     }
-    if (scene !== 'menu') hud.startSignal(scene === 'race' ? startCue(race) : undefined);
+    if (scene !== 'menu') {
+      hud.startSignal(scene === 'race' ? startCue(race) : undefined);
+      hud.updateLap(race, view.director.focus);
+    }
     hudTimer += dt;
     if (hudTimer >= 0.09) {
       if (scene !== 'menu') hud.update(race, view, frameMs, debug, !running, !!playback, remote?.gaps);

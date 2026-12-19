@@ -12,12 +12,12 @@ import { Driver, Neighbors } from '../src/ai/driver.ts';
 import { random } from '../src/core/math.ts';
 import { parseServer, protocolVersion, restoreCar, simulationVersion, socketPath } from '../src/net/protocol.ts';
 import { readReplay } from '../src/net/replay.ts';
-import { Track } from '../src/track/track.ts';
+import { gridSlot, Track, trackVersion } from '../src/track/track.ts';
 import { controls } from '../src/vehicles/car.ts';
 import { server, TestPeer } from './server-harness.ts';
 
-function autoDrive(peer: TestPeer, id: string) {
-  const track = new Track(), pilot = new Driver(track, 'Expert', random(13), -3.2), neighbors = new Neighbors();
+function autoDrive(peer: TestPeer, id: string, track = new Track()) {
+  const pilot = new Driver(track, 'Expert', random(13), gridSlot(0, 2, track).lateral), neighbors = new Neighbors();
   let seq = 0;
   peer.ws.on('message', raw => {
     const msg = parseServer(JSON.parse(raw.toString()));
@@ -29,6 +29,68 @@ function autoDrive(peer: TestPeer, id: string) {
     peer.send({ type: 'input', id, seq: ++seq, controls: car.input });
   });
 }
+
+test('Nordschleife: gemeinsames T13-Grid, Reconnect und getrennte Zeitmessung', { timeout: 900_000 }, async () => {
+  const data = await mkdtemp(join(tmpdir(), 'apex-nordschleife-'));
+  const running = await server(data), track = new Track('nordschleife');
+  const host = new TestPeer(running.base), guest = new TestPeer(running.base);
+  let resume: TestPeer | undefined;
+  try {
+    const { token } = await host.hello();
+    await guest.hello();
+    host.send({ type: 'create', name: 'Pilot', title: 'T13', private: false, laps: 1, bots: 0, difficulty: 'Expert',
+      track: track.id, environment: 'Fog', ranked: false, recording: true });
+    const { room } = await host.wait('room', m => !!m.room);
+    assert.ok(room && room.track === track.id && room.revision === trackVersion(track.id));
+    guest.send({ type: 'join', room: room.id, name: 'Gast' });
+    await guest.wait('room', m => m.room?.players === 2);
+    for (const peer of [host, guest]) peer.send({ type: 'ready', value: true });
+    await host.wait('room', m => m.room?.players === 2 && m.room.members.every(member => member.ready));
+    host.send({ type: 'start' });
+    const grid = await host.wait('grid'), second = await guest.wait('grid');
+    assert.equal(grid.track, track.id);
+    assert.equal(grid.revision, room.revision);
+    assert.equal(second.track, grid.track);
+    assert.equal(grid.environment, 'Fog');
+    assert.equal(second.environment, grid.environment);
+    assert.equal(second.slot, 1);
+    const opening = await guest.wait('state');
+    assert.equal(track.sectionAt(opening.cars[1].projection.s), 'T13');
+    assert.ok(opening.cars[1].y > 620 && opening.cars[1].projection.lateral > 2);
+    const closed = once(host.ws, 'close');
+    host.ws.close(); await closed;
+    resume = new TestPeer(running.base);
+    await resume.hello(token);
+    assert.deepEqual(await resume.wait('grid'), grid);
+    autoDrive(resume, grid.id, track);
+    await guest.wait('state', m => m.cars[0].progress > 1 && m.cars[0].lapStart > 0, 12_000);
+    if (process.env.RACE_TEST_RING !== '1') return;
+    guest.send({ type: 'leave' });
+    const final = await resume.wait('state', m => m.finished, 860_000);
+    const car = final.cars[0];
+    assert.ok(car.laps === 1 && car.best && car.best > 300 && car.progress >= track.length);
+    assert.ok(car.sector === 3 && car.sectorTime > 0 && car.sectionTime > 0 && final.cars[1].retired);
+    assert.equal((await resume.wait('saved')).ok, true);
+    assert.equal((await resume.wait('replay')).ok, true);
+    resume.send({ type: 'ranks', board: 'casual', track: track.id });
+    assert.equal((await resume.wait('ranks')).ranks[0].best, car.best);
+    resume.send({ type: 'ranks', board: 'casual', track: 'ridge' });
+    assert.deepEqual((await resume.wait('ranks')).ranks, []);
+    const replay = await fetch(`${running.base}/replays/${grid.id}`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.ok(replay.ok);
+    const reader = await readReplay(await replay.blob());
+    assert.equal(reader.grid.track, track.id);
+    assert.equal(reader.grid.environment, grid.environment);
+    const recorded = reader.frame(reader.frames - 1);
+    assert.equal(recorded.cars[0].laps, 1);
+    assert.ok(recorded.cars[1].retired && Math.abs(recorded.cars[0].sectionTime - car.sectionTime) < 0.001);
+    console.log(`Nordschleife online: ${car.best.toFixed(3)} s, ${reader.frames} Replay-Frames`);
+  } finally {
+    host.close(); guest.close(); resume?.close();
+    await running.stop();
+    await rm(data, { force: true, recursive: true });
+  }
+});
 
 test('autoritative Räume, Eingabeprüfung, Wiederaufnahme und gespeichertes Rennen', { timeout: 125_000 }, async () => {
   const data = await mkdtemp(join(tmpdir(), 'apex-integration-'));

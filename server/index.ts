@@ -14,7 +14,7 @@ import type { Channel, ChatLine, ClientMessage, Grid, RoomInfo, RoomRules, Serve
 import { replayExtension } from '../src/net/replay.ts';
 import { videoEndpoint } from '../src/net/video-format.ts';
 import { STEP } from '../src/physics/physics.ts';
-import { Track } from '../src/track/track.ts';
+import { Track, trackIds, trackVersion } from '../src/track/track.ts';
 import { controls } from '../src/vehicles/car.ts';
 import type { Controls } from '../src/vehicles/car.ts';
 import type { Ban, ResultJob, ResultReply, ResultRow } from './results.ts';
@@ -51,8 +51,7 @@ catch (err) {
 }
 const secret = await readFile(secretPath);
 if (secret.length !== 32) throw new Error('Sitzungsschlüssel ist beschädigt.');
-const database = new Worker(new URL('./results.ts', import.meta.url), { workerData: resolve(data, 'races.sqlite') });
-const track = new Track();
+const tracks = new Map(trackIds.map(id => [id, new Track(id)]));
 const timeout = 1000 * setting('RECONNECT_SECONDS', 45, 10, 300);
 const lapsDeadline = 1000 * setting('SECONDS_PER_LAP', 110, 30, 240);
 const snapshotHz = setting('SNAPSHOT_HZ', 20, 20, 30);
@@ -82,7 +81,7 @@ interface Room extends RoomRules {
   host?: Session; permanent?: boolean; members: Session[]; spectators: Set<Session>; chat: ChatLine[];
   teamChat: [ChatLine[], ChatLine[]]; phase: RoomInfo['phase']; game?: {
     id: string; race: Race; drivers: Session[]; deadline: number; snapshot: number; final?: Omit<Snapshot, 'ack'>; saved?: boolean;
-    seconds: Float64Array; metres: Float64Array;
+    seconds: Float64Array; metres: Float64Array; duration: number;
     stage: Stage; teams?: Team[];
     replay?: Recording; replayReady?: boolean;
   };
@@ -93,7 +92,7 @@ function connectedPlayers() {
   for (const peer of peers) if (peer.session) count++;
   return count;
 }
-const defaultRules: RoomRules = { format: 'sprint', capacity: maxCars, fill: false, environment: 'Clear', contact: true, teams: 'none' };
+const defaultRules: RoomRules = { track: 'ridge', format: 'sprint', capacity: maxCars, fill: false, environment: 'Clear', contact: true, teams: 'none' };
 if (permanentTraining) rooms.set('0000000001', {
   ...defaultRules, format: 'training', contact: false, id: '0000000001', title: 'Freies Training', private: false,
   ranked: false, laps: 1, bots: 0, difficulty: 'Professional', recording: false, members: [], spectators: new Set(),
@@ -141,6 +140,7 @@ function send(peer: Peer | undefined, message: ServerMessage, wire?: string) {
 }
 function roomInfo(room: Room): RoomInfo {
   return { id: room.id, title: room.title, players: room.members.length, phase: room.phase, laps: room.laps,
+    track: room.track, revision: trackVersion(room.track),
     bots: room.bots, difficulty: room.difficulty, ranked: room.ranked, spectators: room.spectators.size,
     recording: room.recording, locked: !!room.lock, format: room.format, capacity: room.capacity, fill: room.fill,
     environment: room.environment, contact: room.contact, teams: room.teams, stage: room.game?.stage };
@@ -229,6 +229,7 @@ function grid(room: Room, session: Session) {
 }
 function makeGrid(game: NonNullable<Room['game']>, slot = 0, watching = false): Grid {
   return { type: 'grid', id: game.id, slot, count: game.race.cars.length,
+    track: game.race.track.id, revision: trackVersion(game.race.track.id),
     laps: game.race.options.laps, seed: game.race.options.seed, watching, stage: game.stage,
     environment: game.race.options.environment, contact: game.race.options.contact, teams: game.teams };
 }
@@ -250,7 +251,7 @@ function createRoom(peer: Peer, session: Session, options: Omit<Extract<ClientMe
     return error(peer, 'Feldgröße, KI oder Teamregeln passen nicht zum Rennformat.');
   let id: string;
   do { id = randomBytes(5).toString('hex').toUpperCase(); } while (rooms.has(id));
-  const room: Room = { ...options, format, capacity, teams, lock, fill: options.fill ?? false,
+  const room: Room = { ...options, track: options.track ?? defaultRules.track, format, capacity, teams, lock, fill: options.fill ?? false,
     environment: options.environment ?? 'Clear', contact: options.contact ?? true, recording: options.recording ?? false, id, host: session,
     members: [], spectators: new Set(), chat: [], teamChat: [[], []], phase: 'lobby' };
   rooms.set(id, room); join(room, session, session.name);
@@ -278,6 +279,8 @@ function enterRoom(target: Room, session: Session, peer: Peer, name: string, wat
   join(target, session, name);
 }
 function beginStage(room: Room, stage: Stage, time: number, startingOrder = room.members) {
+  const track = tracks.get(room.track);
+  if (!track) throw new Error(`Rennstrecke nicht verfügbar: ${room.track}`);
   const drivers = room.format === 'showcase' ? [] : [...startingOrder];
   const count = room.fill ? room.capacity - Number(room.format === 'showcase') : drivers.length + room.bots;
   const teams: Team[] | undefined = room.teams === 'none' ? undefined : Array.from({ length: count },
@@ -288,10 +291,13 @@ function beginStage(room: Room, stage: Stage, time: number, startingOrder = room
     mode: timed ? 'practice' : 'race', opponents: count - 1, laps, difficulty: room.difficulty,
     environment: room.environment, contact: room.contact && stage !== 'qualifying', qualify: stage === 'qualifying',
     seed: randomInt(2 ** 31 - 1) }, countdown);
+  const ring = room.track === 'nordschleife';
+  const lapBudget = ring ? Math.max(1_200_000, 12 * lapsDeadline) : lapsDeadline;
   const duration = stage === 'warmup' ? 1000 * (countdown + warmupSeconds) : stage === 'training'
-    ? 1000 * (countdown + trainingSeconds) : 10_000 + laps * lapsDeadline;
+    ? 1000 * countdown + (ring ? Math.max(lapBudget, 10_000 * trainingSeconds) : 1000 * trainingSeconds)
+    : 10_000 + laps * lapBudget;
   room.phase = 'race';
-  room.game = { id: randomUUID(), race, drivers, stage, teams, deadline: time + duration, snapshot: 0,
+  room.game = { id: randomUUID(), race, drivers, stage, teams, duration, deadline: time + duration, snapshot: 0,
     seconds: new Float64Array(drivers.length), metres: new Float64Array(drivers.length) };
   for (const [slot, member] of drivers.entries()) race.cars[slot].name = member.name;
   for (const member of room.members) { member.inputAt = 0; member.input = controls(); member.ready = false; }
@@ -347,7 +353,7 @@ function handle(peer: Peer, input: unknown) {
       if (!databaseReady || ranksQueue.length >= 32) return error(peer, 'Rangliste oder Profil derzeit nicht verfügbar.');
       if (peer.rankPending) return error(peer, 'Die vorherige Abfrage läuft noch.');
       ranksQueue.push(peer); peer.rankPending = true;
-      const job: ResultJob = msg.type === 'ranks' ? { ...msg, season } : { type: 'profile', player: session.key };
+      const job: ResultJob = msg.type === 'ranks' ? { ...msg, season } : { ...msg, player: session.key };
       database.postMessage(job);
       break;
     case 'create': {
@@ -599,6 +605,8 @@ ws.on('connection', socket => {
   });
 });
 
+// Attach listeners before yielding: the worker sends its initial ban list only once.
+const database = new Worker(new URL('./results.ts', import.meta.url), { workerData: resolve(data, 'races.sqlite') });
 database.on('message', (reply: ResultReply) => {
   if (reply.type === 'ready') {
     for (const ban of reply.bans) bans.set(ban.player, ban);
@@ -659,7 +667,7 @@ function finish(room: Room) {
       seconds: placed ? car.finish : game.seconds[slot], metres: game.metres[slot] };
   });
   saving.set(game.id, room);
-  const job: ResultJob = { type: 'save', id: game.id, rows, season: room.ranked ? season : null };
+  const job: ResultJob = { type: 'save', id: game.id, track: room.track, rows, season: room.ranked ? season : null };
   database.postMessage(job);
 }
 const inputs = new Map<number, Controls>();
@@ -700,7 +708,7 @@ const loop = setInterval(() => {
           continue;
         }
         if (game.stage === 'race' && game.race.order.some(car => Number.isFinite(car.finish)))
-          game.deadline = Math.min(game.deadline, now + 45_000);
+          game.deadline = Math.min(game.deadline, now + (room.track === 'nordschleife' ? 360_000 : 45_000));
       }
     }
   }
@@ -729,7 +737,7 @@ const loop = setInterval(() => {
         return gap === undefined ? null : Math.round(gap * 1000) / 1000;
       }) : undefined };
     if (room.recording && (game.stage === 'race' || game.stage === 'training')) {
-      game.replay ??= replays.record(makeGrid(game, 0, true), payload);
+      game.replay ??= replays.record(makeGrid(game, 0, true), payload, game.duration / 1000);
       game.replay.frame(payload);
     }
     const wire = stateWire(payload);

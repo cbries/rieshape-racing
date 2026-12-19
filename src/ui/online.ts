@@ -2,6 +2,7 @@ import { Connection } from '../net/connection.ts';
 import { environmentNames, environments, isEnvironment, isFormat, isTeamMode, stageNames, teamNames } from '../game/rules.ts';
 import { maxCars, roomCode, validBoard } from '../net/protocol.ts';
 import type { Board, ClientMessage, Grid, RoomInfo, RoomState, ServerMessage, Snapshot } from '../net/protocol.ts';
+import { isTrack, layouts, trackIds } from '../track/track.ts';
 import { byId, element, formatTime } from './hud.ts';
 import { Chat } from './chat.ts';
 import { ServerAddresses } from './servers.ts';
@@ -29,6 +30,7 @@ export class Online {
   room: RoomState | null = null;
   private rooms: RoomInfo[] = [];
   private leaving = false;
+  private querying = false;
   private loadingRoom: string | undefined;
   private step: 'choice' | 'join' | 'create' | 'rules' = 'choice';
   private readonly panel = byId('online');
@@ -41,6 +43,8 @@ export class Online {
     clearInput: () => void, driver: DriverProfile) {
     this.notify = notify;
     this.driver = driver;
+    for (const field of ['roomTrack', 'rankTrack', 'profileTrack'])
+      for (const id of trackIds) select(field).add(new Option(layouts[id].name, id));
     field('onlineName').value = driver.name || 'Gast';
     this.connection = new Connection(msg => {
       if (msg.type === 'grid') { if (!this.leaving) { this.hide(); start(msg); } }
@@ -71,7 +75,18 @@ export class Online {
       this.showStep('join', false);
     }
     if (import.meta.env.MODE !== 'pages' && (invite && roomCode.test(invite) || resume)) this.open();
-    button('openOnline').onclick = () => this.open();
+    const openBrowser = (ranks: boolean) => {
+      const initial = select('track').value === 'nordschleife' ? 'nordschleife' : 'ridge';
+      select('roomTrack').value = select('rankTrack').value = select('profileTrack').value = initial;
+      if (ranks) {
+        this.step = 'choice';
+        button('onlineTabRanks').click();
+      }
+      this.open();
+      if (ranks && this.visible) select('rankTrack').focus();
+    };
+    button('openOnline').onclick = () => openBrowser(false);
+    button('ringRanks').onclick = () => openBrowser(true);
     button('onlineClose').onclick = () => {
       if (this.room) { this.notify('Verlasse zuerst den aktuellen Raum.'); return; }
       this.connection.stop(); this.hide(); this.showStep('choice', false); button('openOnline').focus();
@@ -106,12 +121,23 @@ export class Online {
     button('startRoom').onclick = () => this.send({ type: 'start' });
     const loadRanks = () => {
       const board = element('rankBoard', HTMLSelectElement).value;
-      if (validBoard(board)) this.send({ type: 'ranks', board });
+      const track = select('rankTrack').value;
+      if (validBoard(board) && isTrack(track)) {
+        byId('rankRows').replaceChildren();
+        byId('rankLabel').textContent = 'Rangliste wird geladen …';
+        if (!this.querying) this.querying = this.send({ type: 'ranks', board, track });
+      }
     };
-    button('loadRanks').onclick = select('rankBoard').onchange = loadRanks;
+    button('loadRanks').onclick = select('rankBoard').onchange = select('rankTrack').onchange = loadRanks;
+    select('profileTrack').onchange = () => button('loadProfile').click();
     button('loadProfile').onclick = () => {
-      if (this.send({ type: 'profile' }) && byId('profileStats').hidden)
+      const track = select('profileTrack').value;
+      if (isTrack(track)) {
+        byId('profileStats').hidden = byId('profileHistory').hidden = true;
+        byId('profileText').hidden = false;
         byId('profileText').textContent = 'Profil wird geladen …';
+        if (!this.querying) this.querying = this.send({ type: 'profile', track });
+      }
     };
     field('roomSearch').oninput = () => this.list();
     element('roomFilter', HTMLSelectElement).onchange = () => this.list();
@@ -153,18 +179,18 @@ export class Online {
         return;
       }
       const name = this.name(), title = field('roomTitle').value.trim();
-      const difficulty = select('roomDifficulty').value;
+      const difficulty = select('roomDifficulty').value, track = select('roomTrack').value;
       const format = select('roomFormat').value, environment = select('roomEnvironment').value, teams = select('roomTeams').value;
       if (!name) return;
       if (!title || difficulty !== 'Rookie' && difficulty !== 'Professional' && difficulty !== 'Expert') {
         this.notify('Raumname und Schwierigkeitsgrad prüfen.'); return;
       }
-      if (!isFormat(format) || !isEnvironment(environment) || !isTeamMode(teams)) {
+      if (!isTrack(track) || !isFormat(format) || !isEnvironment(environment) || !isTeamMode(teams)) {
         this.notify('Ungültige Raumregeln.'); return;
       }
       this.send({ type: 'create', name, avatar: this.driver.avatar, title, laps: field('roomLaps').valueAsNumber, bots: field('roomBots').valueAsNumber,
         private: privateRoom.checked, difficulty, ranked: rankedRoom.checked, recording: field('roomReplay').checked,
-        password: field('roomPassword').value || undefined, format, environment, teams,
+        password: field('roomPassword').value || undefined, format, track, environment, teams,
         capacity: field('roomCapacity').valueAsNumber, fill: field('roomFill').checked, contact: field('roomContact').checked });
     };
     button('copyInvite').onclick = () => {
@@ -250,7 +276,7 @@ export class Online {
   private updateCreateSummary() {
     const laps = field('roomLaps').value, bots = field('roomBots').value;
     const format = select('roomFormat'), weather = select('roomEnvironment');
-    byId('createSummary').textContent = `${format.selectedOptions[0].text} · ${laps} ${laps === '1' ? 'Runde' : 'Runden'} · ` +
+    byId('createSummary').textContent = `${select('roomTrack').selectedOptions[0].text} · ${format.selectedOptions[0].text} · ${laps} ${laps === '1' ? 'Runde' : 'Runden'} · ` +
       `${bots} KI · bis zu ${field('roomCapacity').value} Fahrzeuge · ${weather.selectedOptions[0]?.text ?? 'Klarer Tag'}` +
       (field('roomRanked').checked ? ' · Öffentliches Rangrennen' : field('roomPrivate').checked ? ' · Nur per Einladung' : '') +
       (field('roomReplay').checked ? ' · Replay mit Fahrernamen' : '');
@@ -303,7 +329,7 @@ export class Online {
     this.showStep(left ? 'join' : this.step, (left || joined) && this.visible);
     if (!room) return;
     field('joinPassword').value = field('roomPassword').value = '';
-    byId('onlineTitle').textContent = `${room.title} · ${room.phase === 'race' && room.stage ? stageNames[room.stage] : phase[room.phase]} · ` +
+    byId('onlineTitle').textContent = `${room.title} · ${layouts[room.track].name} · ${room.phase === 'race' && room.stage ? stageNames[room.stage] : phase[room.phase]} · ` +
       `${room.ranked ? 'Rangrennen' : 'Frei'} · ${room.laps} R. · ${room.bots} KI${room.fill ? ' + Auffüllen' : ''} · ` +
       `${environmentNames[room.environment]} · ${room.spectators} Zuschauer${room.recording ? ' · Replay-Aufzeichnung' : ''}`;
     const invite = new URL('/', location.href);
@@ -337,7 +363,7 @@ export class Online {
       const item = document.createElement('li'), join = document.createElement('button');
       const description = document.createElement('span'), title = document.createElement('strong'), meta = document.createElement('small');
       title.textContent = room.title;
-      meta.textContent = `${room.ranked ? 'Rangrennen' : 'Frei'} · ${room.difficulty} · ${room.players + room.bots}/${room.capacity} · ` +
+      meta.textContent = `${layouts[room.track].name} · ${room.ranked ? 'Rangrennen' : 'Frei'} · ${room.difficulty} · ${room.players + room.bots}/${room.capacity} · ` +
         `${environmentNames[room.environment]} · ${room.phase === 'race' && room.stage ? stageNames[room.stage] : phase[room.phase]}` +
         `${room.locked ? ' · Passwort' : ''}`;
       join.type = 'button'; join.className = 'quiet'; join.textContent = 'BEITRETEN';
@@ -366,12 +392,12 @@ export class Online {
     }
   }
   private message(msg: Exclude<ServerMessage, Grid | Snapshot | { type: 'replay' }>) {
+    if (msg.type === 'welcome' || msg.type === 'ranks' || msg.type === 'profile' || msg.type === 'error') this.querying = false;
     switch (msg.type) {
       case 'welcome':
         this.addresses.visit(location.origin);
         this.send(this.leaving ? { type: 'leave' } : { type: 'list' });
         this.chat.refresh();
-        this.loadActiveTab();
         break;
       case 'error': this.notify(msg.message); break;
       case 'room':
@@ -396,12 +422,20 @@ export class Online {
       case 'chatCleared': this.chat.clear(); break;
       case 'notice': this.notify(`Rennleitung: ${msg.text}`); break;
       case 'ranks':
-        byId('rankLabel').textContent = `${boardLabel[msg.board]}${msg.board === 'season' ? ` ${msg.season}` : ''}` +
+        if (byId('onlineRanks').hidden || (msg.track ?? 'ridge') !== select('rankTrack').value || msg.board !== select('rankBoard').value) {
+          this.loadActiveTab();
+          break;
+        }
+        byId('rankLabel').textContent = `${layouts[msg.track ?? 'ridge'].name} · ${boardLabel[msg.board]}${msg.board === 'season' ? ` ${msg.season}` : ''}` +
           (msg.ranks.length ? '' : ' · Noch keine Ergebnisse.');
         byId('rankRows').replaceChildren(...msg.ranks.map(rank =>
           row([this.rankDriver(rank.name, rank.avatar), rank.races, rank.wins, formatTime(rank.best ?? Infinity), rank.rating === null ? '—' : Math.round(rank.rating)])));
         break;
       case 'profile': {
+        if (byId('onlineProfile').hidden || (msg.track ?? 'ridge') !== select('profileTrack').value) {
+          this.loadActiveTab();
+          break;
+        }
         const p = msg.profile;
         const status = byId('profileText'), stats = byId('profileStats');
         status.hidden = p.races > 0;

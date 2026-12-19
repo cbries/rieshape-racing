@@ -75,21 +75,30 @@ test('speichert Einstellungen und startet die automatische Rennregie mit acht Fa
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(() => {
-    if (!localStorage.getItem('apex-ridge-v1')) localStorage.setItem('apex-ridge-v1', JSON.stringify({ settings: {}, best: 65.123 }));
+    if (!localStorage.getItem('apex-ridge-v1')) localStorage.setItem('apex-ridge-v1', JSON.stringify({
+      settings: {}, best: 65.123, bestByTrack: { nordschleife: 57 }, ringRevision: 'oval',
+      ghost: [0, 0, 0, 0, 101, 0, 0, 0],
+    }));
   });
   await page.goto('/');
+  await expect(page.locator('#trackName')).toHaveText('NÜRBURGRING NORDSCHLEIFE');
+  await expect(page.locator('#ringBest')).toHaveText('—');
+  await page.locator('#track').selectOption('ridge');
   await expect(page.locator('#record')).toHaveText('1:05.123');
   await page.locator('#track').selectOption('pine');
   await expect(page.locator('#trackName')).toHaveText('PINE LOOP');
   await expect(page.locator('#record')).toHaveText('—');
   await page.locator('#track').selectOption('summit');
   await expect(page.locator('#trackName')).toHaveText('SUMMIT RUN');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('apex-ridge-v1')!).ghost)).toBeUndefined();
   await page.getByRole('button', { name: 'EINSTELLUNGEN' }).click();
   await page.locator('#quality').selectOption('Low');
   await page.locator('#theme').selectOption('gtk');
   await page.locator('#environment').selectOption('Rain');
   await page.locator('#audioFx').uncheck();
   await page.locator('#assist').uncheck();
+  await expect(page.locator('#childMode')).not.toBeChecked();
+  await page.locator('#childMode').check();
   await page.reload();
   await expect(page.locator('#track')).toHaveValue('summit');
   await expect(page.locator('#distance')).toHaveText('1.35');
@@ -101,8 +110,9 @@ test('speichert Einstellungen und startet die automatische Rennregie mit acht Fa
   await expect(page.locator('#environment')).toHaveValue('Rain');
   await expect(page.locator('#audioFx')).not.toBeChecked();
   await expect(page.locator('#assist')).not.toBeChecked();
+  await expect(page.locator('#childMode')).toBeChecked();
   await expect(page.locator('#quality option')).toHaveCount(5);
-  await expect(page.locator('#environment option')).toHaveCount(6);
+  await expect(page.locator('#environment option')).toHaveCount(7);
   await page.locator('#environment').selectOption('Night');
   await page.getByRole('button', { name: 'ZURÜCK' }).click();
   await page.locator('#mode').selectOption('watch');
@@ -115,6 +125,56 @@ test('speichert Einstellungen und startet die automatische Rennregie mit acht Fa
   await page.locator('#pauseSettings').click();
   await page.locator('#theme').selectOption('apex');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  expect(errors).toEqual([]);
+});
+
+test('fährt bei Nebel ab T13 auf der Nordschleife, zeigt Zwischenzeiten und startet die Challenge', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.locator('#track')).toHaveValue('nordschleife');
+  await expect(page.locator('#ringCard')).toBeVisible();
+  await expect(page.locator('#distance')).toHaveText('20,832');
+  const drawn = (selector: string) => page.locator(selector).evaluate(canvas => {
+    if (!(canvas instanceof HTMLCanvasElement)) return false;
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let light = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] > 180 && data[i + 3]) light++;
+    return light > 500;
+  });
+  expect(await drawn('#ringPreview')).toBe(true);
+  expect(await drawn('#ringProfile')).toBe(true);
+  await page.locator('#openSettings').click();
+  await page.locator('#environment').selectOption({ label: 'Nebel' });
+  await page.locator('#closeSettings').click();
+  await page.locator('#mode').selectOption('time');
+  await page.locator('#laps').selectOption('2');
+  await page.locator('#start').click();
+  await expect(page.locator('#sectionName')).toHaveText('T13');
+  await expect(page.locator('#lap')).toHaveText('01 / 02');
+  expect(await drawn('#map')).toBe(true);
+  await page.keyboard.press('KeyT');
+  await page.keyboard.press('F3');
+  await expect(page.locator('#stats')).toHaveText(/Chunks [1-9]\d* Straße · [1-9]\d*\/\d+ Gelände/, { timeout: 20_000 });
+  await expect(page.locator('#stats')).toContainText('asphalt · Grip 1.00');
+  await expect(page.locator('#debugProfile')).toBeVisible();
+  await page.keyboard.press('F3');
+  await expect(page.locator('#sectionName')).toHaveText('Sabine-Schmitz-Kurve', { timeout: 40_000 });
+  await expect(page.locator('#sectionTime')).toHaveText(/^T13 · 0:0\d\.\d{3}$/);
+  await page.keyboard.press('Escape');
+  await page.locator('#leave').click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator('#ringChallenge').click();
+  await expect(page.locator('#standings li:visible')).toHaveCount(8);
+  await expect(page.locator('#lap')).toHaveText('01 / 01');
+  const map = await page.locator('.map').boundingBox(), speed = await page.locator('.speed').boundingBox();
+  expect(map!.x + map!.width).toBeLessThan(speed!.x);
+  await page.keyboard.press('Escape');
+  await page.locator('#leave').click();
+  await page.locator('#track').selectOption('ridge');
+  await expect(page.locator('#ringCard')).toBeHidden();
+  await page.keyboard.press('F3');
+  await expect(page.locator('#stats')).not.toContainText('Chunks');
   expect(errors).toEqual([]);
 });
 

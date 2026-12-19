@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 
 test('RiesApps presents the game and links to the test server', async ({ page }) => {
   await page.route('http://pages.test/rieshape-racing/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/rieshape-racing/') await route.fulfill({ path: resolve('pages/index.html'), contentType: 'text/html' });
+    else if (/^\/rieshape-racing\/nordschleife\/[\w-]+\.webp$/.test(path))
+      await route.fulfill({ path: resolve('pages/nordschleife', basename(path)), contentType: 'image/webp' });
     else if (path === '/rieshape-racing/social-preview.png') await route.fulfill({ path: resolve('public/social-preview.png'), contentType: 'image/png' });
     else if (path === '/rieshape-racing/rieshape-trailer.mp4') await route.fulfill({ path: resolve('public/rieshape-trailer.mp4'), contentType: 'video/mp4' });
     else if (path === '/rieshape-racing/favicon.svg') await route.fulfill({ path: resolve('public/favicon.svg'), contentType: 'image/svg+xml' });
@@ -39,6 +41,16 @@ test('RiesApps presents the game and links to the test server', async ({ page })
   await trailer.evaluate((video: HTMLVideoElement) => { video.currentTime = video.duration - 0.3; });
   await expect.poll(() => trailer.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeLessThan(3);
   await trailer.evaluate((video: HTMLVideoElement) => video.pause());
+
+  await page.getByRole('link', { name: 'Nürburgring-Nordschleife' }).click();
+  const ring = page.getByRole('region', { name: 'Nürburgring Nordschleife' });
+  await expect(ring.getByRole('heading')).toBeInViewport();
+  const screenshots = ring.getByRole('img');
+  await expect(screenshots).toHaveCount(3);
+  for (const image of await screenshots.all()) {
+    await expect(image).toHaveAccessibleName(/.+/);
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+  }
 
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await aspectRatio()).toBeCloseTo(16 / 9, 2);
