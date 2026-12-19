@@ -16,7 +16,7 @@ function check(file: string) {
     const version = db.prepare('PRAGMA user_version').get()?.user_version;
     if (db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
         db.prepare('PRAGMA foreign_key_check').all().length ||
-        (version !== 1 && version !== 2 && version !== 3 && version !== 4))
+        (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5))
       throw new Error('SQLite-Backup beschädigt oder Versionskonflikt.');
   } finally { db.close(); }
 }

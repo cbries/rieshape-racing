@@ -46,6 +46,12 @@ const presets: Record<Environment, {
     sunColor: 0xc0ccd0, sunIntensity: 0.48, ambientColor: 0xaec5d0, groundColor: 0x4a4b49,
     ambientIntensity: 1.35, environmentIntensity: 0.45, exposure: 1.05,
   },
+  Fog: {
+    horizon: 0xb7c1c3, zenith: 0x919fa8, cloud: 0xc3cbcd, fog: 0xb7c1c3, fogDensity: 0.0105,
+    skyClouds: 0.85, cloudCover: 0.43, sunElevation: 0.19, sunAzimuth: -1.25,
+    sunColor: 0xffefdb, sunIntensity: 0.32, ambientColor: 0xdce5e8, groundColor: 0x4d554b,
+    ambientIntensity: 1.34, environmentIntensity: 0.53, exposure: 1.08,
+  },
 };
 
 function cloudTexture() {
@@ -173,7 +179,7 @@ export class Atmosphere {
     this.skyMaterial.uniforms.zenith.value.setHex(settings.zenith);
     this.skyMaterial.uniforms.cloudColor.value.setHex(settings.cloud);
     this.skyMaterial.uniforms.sunColor.value.setHex(settings.sunColor);
-    this.skyMaterial.uniforms.sunGlow.value = name === 'Night' ? 0 : name === 'Rain' || name === 'Overcast' ? 0.08 : 1;
+    this.skyMaterial.uniforms.sunGlow.value = name === 'Night' || name === 'Fog' ? 0 : name === 'Rain' || name === 'Overcast' ? 0.08 : 1;
     this.skyMaterial.uniforms.cloudCover.value = settings.cloudCover;
     this.skyMaterial.uniforms.cloudDensity.value = settings.skyClouds;
     this.sunDirection.set(Math.cos(settings.sunElevation) * Math.sin(settings.sunAzimuth),

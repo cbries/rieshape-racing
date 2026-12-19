@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { angle, clamp, random } from '../core/math.ts';
+import { angle, clamp, mod, random } from '../core/math.ts';
 import type { Track } from '../track/track.ts';
 import type { Car } from '../vehicles/car.ts';
 
@@ -91,16 +91,16 @@ export class Effects {
     this.smokeGeo.setDrawRange(0, 0);
     this.smoke.visible = false;
   }
-  update(cars: Car[], track: Track, alpha: number, dt: number, quality: number, camera: T.Vector3, advanceEffects: boolean) {
+  update(cars: Car[], track: Track, alpha: number, dt: number, quality: number, camera: T.Vector3, advanceEffects: boolean, wet = 1) {
     this.rainTime += dt;
     this.rain.position.copy(camera);
     if (this.raining) {
-      const count = [180, 280, 420, 560, 700][quality];
+      const count = Math.round([180, 280, 420, 560, 700][quality] * wet);
       for (let i = 0; i < count; i++) {
         const seed = this.rainSeeds[i], k = i * 6;
-        const x = (seed.x - 0.5) * 58 + this.rainTime * 2.2 * seed.slant;
-        const z = (seed.z - 0.5) * 82 + this.rainTime * 0.7;
-        const y = ((seed.y * 68 - this.rainTime * 31 + 34) % 68 + 68) % 68 - 16;
+        const x = mod(seed.x * 58 + this.rainTime * 2.2 * seed.slant, 58) - 29;
+        const z = mod(seed.z * 82 + this.rainTime * 0.7, 82) - 41;
+        const y = mod(seed.y * 68 - this.rainTime * 31 + 34, 68) - 16;
         this.rainPositions[k] = x; this.rainPositions[k + 1] = y; this.rainPositions[k + 2] = z;
         this.rainPositions[k + 3] = x + 0.43; this.rainPositions[k + 4] = y - 1.75;
         this.rainPositions[k + 5] = z + 0.14;
@@ -115,7 +115,7 @@ export class Effects {
       this.time %= interval;
       for (const car of cars) {
         const speed = Math.hypot(car.vx, car.vz);
-        if (speed < 1.5) continue;
+        if (speed < 1.5 || car.air) continue;
         const drift = speed > 3.2 && (Math.abs(car.slip) > 0.85 || car.input.handbrake);
         const braking = car.input.brake > 0.78 && car.speed > 13;
         const h = car.prev.h + angle(car.h - car.prev.h) * alpha, sin = Math.sin(h), cos = Math.cos(h);
@@ -125,8 +125,8 @@ export class Effects {
         for (const side of [-1, 1]) {
           const x = rearX + cos * 0.91 * side, z = rearZ - sin * 0.91 * side;
           track.project(x, z, hint, this.contact);
-          const surface = track.surfaceAt(this.contact.lateral);
-          const dust = surface !== 'asphalt', skid = !dust && (drift || braking);
+          const surface = track.surfaceAt(this.contact.lateral, this.contact.s);
+          const dust = surface === 'grass' || surface === 'gravel', skid = !dust && (drift || braking);
           if (!dust && !skid && !(this.raining && speed > 12)) continue;
           const p = this.particles[this.cursor++ % budget];
           p.style = this.raining ? clouds.spray : dust ? clouds[surface] : clouds.smoke;
@@ -135,12 +135,14 @@ export class Effects {
           const spread = side * (0.55 + this.rng() * 0.95);
           p.dx = car.vx * 0.18 + cos * spread; p.dz = car.vz * 0.18 - sin * spread;
           p.size = 0.62 + this.rng() * 0.35;
-          p.strength = (this.raining ? 0.46 : 0.83) * clamp(speed / (dust ? 7 : 12), 0.48, 1);
+          p.strength = (this.raining ? 0.46 * wet : 0.83) * clamp(speed / (dust ? 7 : 12), 0.48, 1);
           p.phase = this.rng() * 2 * Math.PI;
           if (skid) {
             const index = this.tire++ % this.marks.instanceMatrix.count;
             this.object.position.set(x, this.contact.y + 0.065, z);
-            this.object.rotation.y = Math.atan2(car.vx, car.vz);
+            const road = track.node(this.contact.index);
+            this.object.rotation.set(-Math.atan(road.grade), Math.atan2(car.vx, car.vz),
+              Math.atan(track.crossfall(road, this.contact.lateral)), 'YXZ');
             this.object.scale.z = clamp(speed * interval * 1.35, 0.65, 5.5);
             this.object.updateMatrix(); this.marks.setMatrixAt(index, this.object.matrix);
             this.marks.count = Math.min(this.tire, this.marks.instanceMatrix.count);

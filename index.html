@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101a22">
-  <meta name="description" content="Rieshape Racing ist ein 3D-Arcade-Rennspiel im Browser mit drei Strecken, Zeitrennen und Mehrspieler.">
+  <meta name="description" content="Rieshape Racing ist ein 3D-Arcade-Rennspiel im Browser mit vier Strecken, Zeitrennen und Mehrspieler.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Rieshape Racing">
-  <meta property="og:description" content="Drei Rennstrecken. Dein Rennen beginnt im Browser.">
+  <meta property="og:description" content="Vier Rennstrecken. Dein Rennen beginnt im Browser.">
   <meta property="og:image" content="https://cbries.github.io/rieshape-racing/social-preview.png">
   <meta property="og:image:alt" content="Rieshape Racing: stilisierte Rennstrecke in den Bergen">
   <meta property="og:image:width" content="1200">
@@ -27,7 +27,13 @@
     </div>
     <div class="hud-actions"><button id="spectateNext" type="button" aria-label="Nächstes Fahrzeug" hidden>FAHRER</button><button id="autoBtn" type="button" aria-label="Autopilot umschalten" aria-pressed="false">AUTO</button><button id="cam" type="button" aria-label="Kamera wechseln">KAMERA</button><button id="pausing" type="button" aria-label="Pause">Ⅱ</button></div>
     <aside class="standing"><h2 class="overline">LIVE / RENNSTAND</h2><ol id="standings"></ol></aside>
-    <div class="map"><span id="mapTrack" class="overline">RIDGE CIRCUIT</span><canvas id="map" width="246" height="174" aria-label="Live-Streckenkarte"></canvas></div>
+    <div class="map"><span id="mapTrack" class="overline"></span>
+      <div id="sectionInfo" hidden><strong id="sectionName"></strong>
+        <small id="sectionTime" title="Letzter Abschnitt"></small><small id="sectorTime"></small>
+      </div>
+      <canvas id="map" width="492" height="348" aria-label="Live-Streckenkarte"></canvas>
+      <small id="mapCredit" hidden>© OpenStreetMap-Mitwirkende</small>
+    </div>
     <div class="speed">
       <div id="focus" class="overline"></div>
       <div class="meter"><strong id="speed">000</strong><span>KM/H</span><b id="gear" aria-label="Gang">1</b></div>
@@ -51,10 +57,25 @@
     <div class="menu-body">
       <div class="edition overline">MOTORSPORT <span>●</span> WEBGL ARCADE</div>
       <h1>RIESHAPE <span>RACING</span></h1>
-      <p class="lead">Acht Fahrer. Drei Rennstrecken.<br>Dein Rennen beginnt hier.</p>
+      <p class="lead">Acht Fahrer. Vier Rennstrecken.<br>Dein Rennen beginnt hier.</p>
       <form id="setup">
         <div class="setup-grid">
           <label class="setup-track">RENNSTRECKE (OFFLINE)<select id="track"></select></label>
+          <section id="ringCard" aria-label="Nürburgring Nordschleife" hidden>
+            <div class="overline">DEUTSCHLAND / EIFEL <b>EXTREM</b></div>
+            <h2>Green Hell</h2>
+            <div class="ring-facts">20,832 km · 73 Kurven · Permanente Rennstrecke</div>
+            <canvas id="ringPreview" width="680" height="344" aria-label="Nordschleife ab T13, Norden oben"></canvas>
+            <canvas id="ringProfile" width="680" height="104" aria-label="Höhenprofil der Nordschleife"></canvas>
+            <p>Ab T13 durch die Fuchsröhre, in die Betonmulde des Karussells und über die Döttinger Höhe zurück ins Ziel.</p>
+            <div class="ring-facts">Persönliche Bestzeit <b id="ringBest">—</b></div>
+            <div class="ring-actions">
+              <button id="ringChallenge" type="button" class="quiet">CHALLENGE</button>
+              <button id="ringRanks" type="button" class="quiet">RANGLISTE</button>
+            </div>
+            <small>Challenge: Eine Runde gegen sieben Experten gewinnen, ohne Autopilot, Kinderfahrmodus oder Zurücksetzen.</small>
+            <small>Inoffizielle Rekonstruktion · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> · © GeoBasis-DE / LVermGeoRP</small>
+          </section>
           <label>SPIELMODUS<select id="mode">
             <option value="race">Einzelrennen</option><option value="time">Zeitrennen</option>
             <option value="practice">Freies Training</option><option value="watch">Zuschauen</option>
@@ -63,7 +84,7 @@
             <option>Rookie</option><option selected>Professional</option><option>Expert</option>
           </select></label>
           <label>RENNLÄNGE<select id="laps">
-            <option value="1">1 Runde</option><option selected value="3">3 Runden</option>
+            <option value="1">1 Runde</option><option value="2">2 Runden</option><option selected value="3">3 Runden</option>
             <option value="5">5 Runden</option><option value="8">8 Runden</option>
           </select></label>
           <label>GEGNER<select id="opponents"></select></label>
@@ -83,7 +104,7 @@
         <span><kbd>A D / ← →</kbd> Lenken</span><span><kbd>LEERTASTE</kbd> Handbremse / Drift</span><span><kbd>C</kbd> Kamera</span>
       </div>
     </div>
-    <footer><span><b id="trackName">RIDGE CIRCUIT</b> / <b id="distance"></b> KM</span><span>BESTZEIT <b id="record">—</b></span></footer>
+    <footer><span><b id="trackName"></b> / <b id="distance"></b> KM</span><span>BESTZEIT <b id="record">—</b></span></footer>
   </main>
   <section id="cinema" aria-label="Kinoansicht" hidden>
     <div><span class="overline">RIESHAPE MOTORSPORT / GOLDENE STUNDE</span><strong id="cinemaTrack"></strong></div>
@@ -101,6 +122,13 @@
         <li>Umgebungsbeleuchtung: <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy">Kloofendal 48d Partly Cloudy</a> von Greg Zaal (Poly Haven).</li>
       </ul>
       <p>Diese externen Assets stehen unter <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> und werden lokal mitgeliefert.</p>
+      <p>Nordschleife: eigenständige, inoffizielle Rekonstruktion ohne Verbindung zum Streckenbetreiber.</p>
+      <p>Streckenverlauf: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>,
+        <a href="https://www.openstreetmap.org/relation/38566">Relation 38566</a> ·
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> ·
+        <a id="trackData" download="nordschleife.json">Bearbeitete Streckendaten</a>.</p>
+      <p>Höhendaten <a href="https://geoshop.rlp.de/opendata-dgm1.html">DGM1</a>: © GeoBasis-DE / LVermGeoRP 2026, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>,
+        <a href="https://www.lvermgeo.rlp.de/">www.lvermgeo.rlp.de</a> [Daten bearbeitet].</p>
       <form method="dialog"><button class="primary" type="submit" autofocus>SCHLIESSEN</button></form>
     </div>
   </dialog>
@@ -122,7 +150,7 @@
   <section id="online" class="veil" aria-label="Mehrspieler" hidden>
     <div class="dialog online-dialog">
       <div class="online-toolbar">
-        <span class="edition overline">MEHRSPIELER / RIDGE CIRCUIT</span>
+        <span class="edition overline">RIESHAPE / MEHRSPIELER</span>
         <div class="online-actions">
           <button id="onlineBack" class="quiet" type="button" hidden>Zurück</button>
           <button id="onlineClose" class="quiet" type="button">Hauptmenü</button>
@@ -174,6 +202,7 @@
           <form id="createRoom" class="online-step" novalidate hidden>
             <section id="createBasics" class="online-card online-step">
             <label>RAUMNAME<input id="roomTitle" maxlength="48" value="Ridge Cup" required></label>
+            <label>RENNSTRECKE<select id="roomTrack"></select></label>
             <label class="check"><input id="roomRanked" type="checkbox" checked> Rangrennen (öffentlich, ohne KI)</label>
             <label class="check"><input id="roomPrivate" type="checkbox"> Nur per Einladung</label>
             <label class="check"><input id="roomReplay" type="checkbox" checked> Replay mit Fahrernamen aufzeichnen</label>
@@ -251,6 +280,7 @@
         <section id="onlineChatTab" class="online-tab-panel" role="tabpanel" aria-labelledby="onlineTabChat" tabindex="0" hidden></section>
         <section id="onlineRanks" class="online-tab-panel online-step" role="tabpanel" aria-labelledby="onlineTabRanks" tabindex="0" hidden>
         <h3>Server-Rangliste</h3>
+        <label>RENNSTRECKE<select id="rankTrack"></select></label>
         <label>WERTUNG<select id="rankBoard"><option value="casual">Freie Rennen</option><option value="elo">Elo · Gesamt</option><option value="season">Elo · Saison</option></select></label>
         <button id="loadRanks" class="quiet" type="button">RANGLISTE AKTUALISIEREN</button>
         <p id="rankLabel" role="status"></p>
@@ -261,6 +291,7 @@
             <h3>Gastprofil</h3>
             <button id="loadProfile" class="quiet" type="button">Aktualisieren</button>
           </div>
+          <label>RENNSTRECKE<select id="profileTrack"></select></label>
           <p id="profileText" class="profile-status" role="status">Noch keine Profildaten geladen.</p>
           <dl id="profileStats" hidden></dl>
           <section id="profileHistory" class="online-step" hidden>
@@ -293,6 +324,8 @@
             <h3 id="driveSettingsTitle">Steuerung</h3>
             <label>LENKEMPFINDLICHKEIT<input id="sensitivity" type="range" min="0.5" max="1.5" step="0.1"></label>
             <label class="check"><input id="assist" type="checkbox"> Automatisches Gas</label>
+            <label class="check"><input id="childMode" type="checkbox" aria-describedby="childModeHelp"> Kinderfahrmodus</label>
+            <small id="childModeHelp">Unterstützt beim Lenken und bremst vor Kurven. Offline ohne Bestzeiten und Farbfreischaltungen.</small>
           </section>
         </div>
         <div class="settings-column">
@@ -301,7 +334,7 @@
             <label>DESIGN<select id="theme"><option value="apex">Rieshape Motorsport</option><option value="gtk">GTK · Hell</option></select></label>
             <div class="settings-pair">
               <label>GRAFIKQUALITÄT<select id="quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option><option>Cinematic</option></select></label>
-              <label>UMGEBUNG<select id="environment"><option value="Clear">Klarer Tag</option><option value="Dawn">Morgendämmerung</option><option value="Sunset">Sonnenuntergang</option><option value="Night">Nacht</option><option value="Overcast">Bewölkt</option><option value="Rain">Regen</option></select></label>
+              <label>UMGEBUNG<select id="environment"></select></label>
             </div>
           </section>
           <section class="settings-card" aria-labelledby="audioSettingsTitle">
@@ -321,6 +354,7 @@
     <div class="dialog result-dialog"><div class="edition overline">KARIERTE FLAGGE</div><h2>Ergebnis</h2>
       <table><thead><tr><th>POS</th><th>FAHRER</th><th>ZEIT</th><th>BESTE RUNDE</th></tr></thead><tbody id="resultsBody"></tbody></table>
       <p id="unlock"></p>
+      <p id="challengeResult" hidden></p>
       <p id="onlineSaved" role="status" hidden></p>
       <p id="teamResult" role="status" hidden></p>
       <p id="replayStatus" role="status" hidden></p>
@@ -339,7 +373,9 @@
       <button id="videoClose" class="quiet" type="button" autofocus>ABBRECHEN</button>
     </div>
   </dialog>
-  <aside id="debug" hidden><h2>F3 / TELEMETRIE</h2><pre id="stats"></pre><div id="debugLayers"></div></aside>
+  <aside id="debug" hidden><h2>F3 / TELEMETRIE</h2><pre id="stats"></pre>
+    <canvas id="debugProfile" width="680" height="104" aria-label="Höhenprofil mit aktueller Position" hidden></canvas>
+    <div id="debugLayers"></div></aside>
   <div id="notice" role="status" hidden></div>
   <noscript>Zum Spielen muss JavaScript aktiviert sein.</noscript>
   <script type="module" src="/src/main.ts"></script>

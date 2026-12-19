@@ -95,7 +95,7 @@ function mountains(track: Track, material: T.MeshStandardMaterial) {
   return { mesh: new T.Mesh(mesh, material), heightAt };
 }
 
-function fir(detailed: boolean) {
+export function fir(detailed: boolean) {
   const rng = random(19682), positions: number[] = [], colors: number[] = [];
   const needle = new T.Color(0x253d33), tip = new T.Color(0x638054), bark = new T.Color(0x5c4d3e);
   const tri = (a: T.Vector3, b: T.Vector3, c: T.Vector3, root: T.Color, mid: T.Color, end: T.Color) => {
@@ -148,7 +148,7 @@ function fir(detailed: boolean) {
   return geometry;
 }
 
-function treelineFir() {
+export function treelineFir() {
   const width = 64, height = 128, pixels = new Uint8Array(width * height * 4);
   const rng = random(98171);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {

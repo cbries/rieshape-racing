@@ -9,12 +9,13 @@ import type { Grid, Snapshot } from '../src/net/protocol.ts';
 import { writeReplayFrame, writeReplayHeader } from '../src/net/replay.ts';
 import { videoEndpoint, videoUploadLimit } from '../src/net/video-format.ts';
 import { STEP } from '../src/physics/physics.ts';
-import { Track } from '../src/track/track.ts';
+import { Track, trackVersion } from '../src/track/track.ts';
 import { controls } from '../src/vehicles/car.ts';
 
-function replayFile(seconds: number) {
-  const grid: Grid = { type: 'grid', id: '00c1d000-eeee-4444-8444-0123456789ab', slot: 0, count: 2, laps: 1, seed: 1, watching: true };
-  const race = new Race(new Track(), { ...defaultOptions, opponents: 1, laps: 1 }, 0);
+function replayFile(seconds: number, track = new Track()) {
+  const grid: Grid = { type: 'grid', id: '00c1d000-eeee-4444-8444-0123456789ab', slot: 0, count: 2, laps: 1, seed: 1,
+    watching: true, track: track.id, revision: trackVersion(track.id) };
+  const race = new Race(track, { ...defaultOptions, opponents: 1, laps: 1 }, 0);
   race.cars[0].name = 'Aufzeichnung';
   const frames = [writeReplayHeader(grid, race.cars.map(snapshotCar))];
   const last = Math.round(seconds / STEP), input = { ...controls(), throttle: 1 };
@@ -186,8 +187,9 @@ test('zeigt Mehrspieler-Extras als tastaturbedienbare Registerkarten ohne horizo
   await page.routeWebSocket('**/race-socket', socket => {
     const server = socket.connectToServer();
     server.onMessage(message => {
-      if (withResults && typeof message === 'string' && JSON.parse(message).type === 'profile') {
-        socket.send(JSON.stringify({ type: 'profile', profile: {
+      const reply = withResults && typeof message === 'string' ? JSON.parse(message) : undefined;
+      if (reply?.type === 'profile') {
+        socket.send(JSON.stringify({ ...reply, profile: {
           races: 1, finishes: 1, wins: 1, podiums: 1, best: 59.2, rating: 1516, seconds: 62, metres: 1280, average: 1,
           history: [{ ended: 1_798_000_000_000, ranked: true, place: 1, time: 62, best: 59.2 }],
         } }));
@@ -225,6 +227,7 @@ test('zeigt Mehrspieler-Extras als tastaturbedienbare Registerkarten ohne horizo
   expect(await fits()).toBe(true);
   await page.locator('#onlineBack').click();
   await page.locator('#chooseCreate').click();
+  await expect(page.locator('#roomTrack')).toHaveValue('nordschleife');
   await expect(page.locator('#roomRanked')).toBeVisible();
   expect(await fits()).toBe(true);
 });
@@ -245,12 +248,76 @@ test('aktualisiert die Zahl verbundener Gäste nach einem Reload im anderen Brow
   } finally { await second.close(); }
 });
 
-test('spielt ein exportiertes Rennen ohne Verbindung zum Server ab', async ({ page }) => {
+test('öffnet die Nordschleifen-Rangliste einmal und übernimmt den Online-Kurs unabhängig von der Offline-Wahl', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('websocket', socket => socket.on('framesent', ({ payload }) => {
+    const message = JSON.parse(payload.toString());
+    if (message.type === 'ranks') requests.push(message.track);
+  }));
+  await page.goto('/');
+  await page.locator('#track').selectOption('nordschleife');
+  await page.locator('#ringRanks').click();
+  await expect(page.locator('#rankLabel')).toContainText('Nürburgring Nordschleife · Freie Rennen');
+  expect(requests).toEqual(['nordschleife']);
+  await page.locator('#rankTrack').evaluate(select => {
+    if (!(select instanceof HTMLSelectElement)) throw new Error('Streckenwahl fehlt');
+    for (const track of ['pine', 'summit']) {
+      select.value = track;
+      select.dispatchEvent(new Event('change'));
+    }
+  });
+  await expect(page.locator('#rankLabel')).toContainText('Summit Run · Freie Rennen');
+  await expect(page.locator('#notice')).not.toContainText('Abfrage läuft noch');
+  await page.locator('#onlineClose').click();
+  await page.locator('#track').selectOption('ridge');
+  await page.locator('#openOnline').click();
+  await expect(page.locator('#network')).toContainText('Verbunden');
+  await page.locator('#chooseCreate').click();
+  await page.locator('#roomTrack').selectOption('nordschleife');
+  await page.locator('#roomPrivate').check();
+  await page.locator('#createRules').click();
+  await page.locator('#roomBots').fill('1');
+  await page.locator('#roomEnvironment').selectOption('Rain');
+  await page.locator('#createRoom button[type=submit]').click();
+  await expect(page.locator('#onlineTitle')).toHaveText(/Nürburgring Nordschleife .* Regen/);
+  await page.locator('#readyRoom').click();
+  await page.locator('#startRoom').click();
+  await expect(page.locator('#mapTrack')).toHaveText('NÜRBURGRING NORDSCHLEIFE');
+  await expect(page.locator('#sectionName')).toHaveText('T13');
+  await expect(page.locator('#standings li:visible')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.locator('#leave').click();
+  await expect(page.locator('#track')).toHaveValue('ridge');
+  await page.locator('#track').selectOption('nordschleife');
+  await page.locator('#ringRanks').click();
+  await expect(page.locator('#onlineRanks')).toBeVisible();
+  await expect(page.locator('#rankLabel')).toContainText('Nürburgring Nordschleife');
+});
+
+for (const id of ['ridge', 'nordschleife'] as const) test(`spielt ein exportiertes Rennen ohne Verbindung zum Server ab: ${id}`, async ({ page }) => {
+  if (id === 'nordschleife')
+    await page.addInitScript(() => localStorage.setItem('apex-ridge-v1', JSON.stringify({ settings: {}, track: 'ridge' })));
   await page.goto('/');
   await expect(page.locator('#openReplay')).toBeEnabled();
   await page.context().setOffline(true);
-  await page.locator('#replayFile').setInputFiles(replayFile(2));
+  const track = new Track(id);
+  if (id === 'nordschleife') await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator('#replayFile').setInputFiles(replayFile(id === 'nordschleife' ? 4 : 2, track));
   await expect(page.locator('#focus')).toHaveText(/^REPLAY \//);
+  await expect(page.locator('#mapTrack')).toHaveText(track.name.toUpperCase());
+  if (id === 'nordschleife') {
+    const map = await page.locator('.map').boundingBox(), controls = await page.locator('#replayControls').boundingBox();
+    expect(map!.y + map!.height).toBeLessThan(controls!.y);
+    const time = await page.locator('.timing').boundingBox(), actions = await page.locator('.hud-actions').boundingBox();
+    expect(time!.y + time!.height).toBeLessThan(actions!.y);
+    await page.keyboard.press('KeyT');
+    await expect(page.locator('#notice')).toHaveText('Manuelle Kamera');
+    const notice = await page.locator('#notice').boundingBox();
+    expect(notice!.y + notice!.height).toBeLessThan(map!.y);
+    await page.keyboard.press('F3');
+    await expect(page.locator('#stats')).toHaveText(/Straße · ([1-9]\d*)\/\1 Gelände/, { timeout: 15_000 });
+    await page.keyboard.press('F3');
+  }
   await expect(page.locator('#resultsBody')).toContainText('Aufzeichnung', { timeout: 15_000 });
   await expect(page.locator('#again')).toHaveText('REPLAY ERNEUT ABSPIELEN');
 });

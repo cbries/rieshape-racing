@@ -111,6 +111,7 @@ function contactShadow() {
 }
 
 export class Garage {
+  readonly ghost = new T.Group();
   private readonly body = shell([
     [-2.16, 0.79, 0.32, 0.65, 0.67], [-2.04, 0.91, 0.28, 0.75, 0.73], [-1.76, 0.98, 0.23, 0.80, 0.78],
     [-1.64, 1.01, 0.22, 0.83, 0.8], [-1.36, 1.04, 0.22, 0.87, 0.81], [-1.06, 1.00, 0.22, 0.85, 0.8],
@@ -160,6 +161,15 @@ export class Garage {
       for (const geometry of view.owned) geometry.dispose();
     }
     this.views.length = 0; this.group.clear();
+    if (!this.ghost.children.length) {
+      const material = new T.MeshBasicMaterial({ color: 0x90ece5, transparent: true, opacity: 0.29, depthWrite: false });
+      this.ghost.add(new T.Mesh(this.body, material), new T.Mesh(this.cabin, material));
+      for (const x of [-0.91, 0.91]) for (const z of [-1.36, 1.34]) {
+        const wheel = new T.Mesh(this.wheelGeometry, material);
+        wheel.position.set(x, 0.34, z); wheel.rotation.z = Math.PI / 2; this.ghost.add(wheel);
+      }
+    }
+    this.ghost.visible = false; this.group.add(this.ghost);
     cars.forEach(car => {
       const number = this.numbers[car.id] ??= label(String(car.id + 11), '#101c26', '#f4fbfc', 1);
       const root = new T.Group(), body = new T.Group(), roof = new T.Group(), wheels: T.Group[] = [], hubs: T.Group[] = [];
@@ -242,15 +252,24 @@ export class Garage {
     }
   }
 
-  update(cars: Car[], alpha: number, grid?: Track) {
+  update(cars: Car[], alpha: number, grid?: Track, track = grid) {
     for (const car of cars) {
       const view = this.views[car.id];
       view.root.position.set(lerp(car.prev.x, car.x, alpha), lerp(car.prev.y, car.y, alpha) + (grid ? 0.02 : 0.035),
         lerp(car.prev.z, car.z, alpha));
-      view.root.rotation.set(0, car.prev.h + angle(car.h - car.prev.h) * alpha, 0);
+      const heading = car.prev.h + angle(car.h - car.prev.h) * alpha;
+      view.root.rotation.set(0, heading, 0, 'YXZ');
       view.contact.visible = !!grid;
-      if (grid) {
-        const { s, lateral } = gridSlot(car.id, cars.length);
+      if (track?.id === 'nordschleife') {
+        const { s, lateral } = car.projection;
+        const road = track.at(s), bank = track.crossfall(road, lateral);
+        const forward = Math.cos(heading - road.h), sideways = Math.sin(heading - road.h);
+        view.root.rotation.x = -Math.atan(road.grade * forward + bank * sideways);
+        view.root.rotation.z = Math.atan(bank * forward - road.grade * sideways);
+        view.contact.visible = !car.air;
+        view.shell.position.y = view.roof.position.y = -0.075 * car.compression;
+      } else if (grid) {
+        const { s, lateral } = gridSlot(car.id, cars.length, grid);
         const rear = grid.point(s - 1.36, lateral, this.axle).y;
         const front = grid.point(s + 1.34, lateral, this.axle).y;
         view.root.rotateX(-Math.atan2(front - rear, 2.7));
@@ -265,7 +284,11 @@ export class Garage {
     }
   }
 
-  showAll() {
-    for (const v of this.views) { v.root.visible = true; v.roof.visible = true; }
+  showAll(cars: Car[]) {
+    for (const car of cars) {
+      const v = this.views[car.id];
+      v.root.visible = !car.retired;
+      v.roof.visible = true;
+    }
   }
 }

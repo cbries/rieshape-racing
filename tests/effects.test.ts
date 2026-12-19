@@ -1,8 +1,21 @@
-import { InstancedMesh, Points, Vector3 } from 'three';
+import { InstancedMesh, LineSegments, Points, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Effects } from '../src/rendering/effects.ts';
 import { Track } from '../src/track/track.ts';
 import { createCar } from '../src/vehicles/car.ts';
+
+it('hält den Regenschauer nach zehn Minuten noch um die Kamera', () => {
+  const effects = new Effects(), track = new Track('nordschleife'), camera = new Vector3(250, 586, -390);
+  effects.setRain(true);
+  effects.update([], track, 1, 600, 1, camera, false, 0.5);
+  const rain = effects.group.children.find(item => item instanceof LineSegments)!;
+  const drops = rain.geometry.getAttribute('position');
+  let nearby = 0;
+  for (let i = 0; i < rain.geometry.drawRange.count; i += 2) {
+    if (Math.hypot(drops.getX(i), drops.getY(i), drops.getZ(i)) < 25) nearby++;
+  }
+  expect(nearby).toBeGreaterThan(10);
+});
 
 it('emittiert auch auf Low Staub, wenn nur ein Reifen den Kies berührt', () => {
   const track = new Track(), effects = new Effects(), pose = { x: 0, y: 0, z: 0, h: 0 };
