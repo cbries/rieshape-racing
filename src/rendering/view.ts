@@ -65,6 +65,7 @@ export class View {
     this.circuitMaterials = circuitSurfaces(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), manager);
     this.track = track;
     this.circuit = circuit(track, this.terrain, this.circuitMaterials);
+    this.director.setObstacles(this.circuit.obstacles);
     this.debug = new Overlay(track);
     this.scene.add(this.terrain, this.garage.group, this.effects.group, this.debug.root);
     this.quality('Medium');
@@ -108,6 +109,7 @@ export class View {
       const { enabled } = this.debug;
       this.track = race.track;
       this.circuit = circuit(this.track, this.terrain, this.circuitMaterials);
+      this.director.setObstacles(this.circuit.obstacles);
       this.environment(race.options.environment ?? 'Clear');
       this.debug = new Overlay(this.track);
       this.debug.enabled.splice(0, enabled.length, ...enabled);

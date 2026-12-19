@@ -21,10 +21,39 @@ export class Director {
   private following = false;
   private readonly site = { x: 0, y: 0, z: 0, h: 0 };
   private readonly gridTarget = { x: 0, y: 0, z: 0, h: 0 };
+  private readonly obstacles: { inverse: T.Matrix4; bounds: T.Box3 }[] = [];
+  private readonly ray = new T.Ray();
+  private readonly localRay = new T.Ray();
+  private readonly hit = new T.Vector3();
   private readonly camera: T.PerspectiveCamera;
 
   constructor(camera: T.PerspectiveCamera) { this.camera = camera; }
   get current() { return this.mode; }
+  /** Static trackside buildings the menu orbit must stay in front of, kept as boxes in their own frame. */
+  setObstacles(objects: readonly T.Object3D[], clearance = 0.8) {
+    const part = new T.Box3(), matrix = new T.Matrix4();
+    this.obstacles.length = 0;
+    for (const object of objects) {
+      object.updateWorldMatrix(true, true);
+      const inverse = object.matrixWorld.clone().invert(), bounds = new T.Box3();
+      object.traverse(child => {
+        if (!(child instanceof T.Mesh)) return;
+        const owner = child instanceof T.InstancedMesh ? child : child.geometry;
+        owner.computeBoundingBox();
+        if (owner.boundingBox)
+          bounds.union(part.copy(owner.boundingBox).applyMatrix4(matrix.multiplyMatrices(inverse, child.matrixWorld)));
+      });
+      if (!bounds.isEmpty()) this.obstacles.push({ inverse, bounds: bounds.expandByScalar(clearance) });
+    }
+  }
+  private reach(distance: number) {
+    for (const { inverse, bounds } of this.obstacles) {
+      this.localRay.copy(this.ray).applyMatrix4(inverse);
+      if (!bounds.containsPoint(this.localRay.origin) && this.localRay.intersectBox(bounds, this.hit))
+        distance = Math.min(distance, this.hit.distanceTo(this.localRay.origin));
+    }
+    return distance;
+  }
   reset() { this.focus = 0; this.nextCut = 0; this.snap = true; this.mode = this.index; }
   cycle() {
     this.index = (this.index + 1) % perspectives.length;
@@ -69,7 +98,9 @@ export class Director {
       this.aim.set(this.gridTarget.x, this.gridTarget.y + (wideGrid ? 2.35 : 2.05), this.gridTarget.z);
     } else if (menu) {
       const orbit = h + Math.PI + 0.6 + Math.sin(elapsed * 0.28) * 0.79;
-      this.position.set(x + Math.sin(orbit) * 10, y + 3.8, z + Math.cos(orbit) * 10);
+      this.ray.origin.set(x, y + 3.8, z);
+      this.ray.direction.set(Math.sin(orbit), 0, Math.cos(orbit));
+      this.ray.at(this.reach(10), this.position);
       const shift = this.camera.aspect > 1.35 ? 4.7 : 0;
       this.aim.set(x + fx * 1.5 + fz * shift, y + 1.2, z + fz * 1.5 - fx * shift);
     } else if (mode === 0) {
