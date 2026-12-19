@@ -293,7 +293,7 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
     sign.position.set(3.3, 1.95, 0); sign.rotation.y = Math.PI / 2;
     control.add(sign); group.add(control);
     batch(grid, true);
-    return { startLights, finishFlag, stream };
+    return { startLights, finishFlag, stream, obstacles: [control] };
   }
 
   strip(track, group, -26, -17, -0.08, pitAsphalt, () => true, -0.08, -22, 57);
@@ -392,5 +392,5 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
     }
   }
 
-  return { startLights, finishFlag, stream };
+  return { startLights, finishFlag, stream, obstacles: [pit, stand] };
 }

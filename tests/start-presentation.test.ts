@@ -1,7 +1,9 @@
-import { AdditiveBlending, Box3, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from 'three';
+import { AdditiveBlending, Box3, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, Raycaster,
+  Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { Director } from '../src/cameras/director.ts';
 import { Race, defaultOptions } from '../src/game/race.ts';
+import { circuit, paint } from '../src/rendering/circuit.ts';
 import { Garage } from '../src/rendering/garage.ts';
 import { StartLights, startCue } from '../src/rendering/start-lights.ts';
 import { Track, trackIds } from '../src/track/track.ts';
@@ -10,6 +12,7 @@ vi.mock(import('../src/rendering/circuit.ts'), async importOriginal => ({
   ...await importOriginal(),
   label: () => new MeshBasicMaterial(),
 }));
+vi.mock('../src/rendering/eifel.ts', () => ({ Eifel: class {} }));
 
 it('schaltet die Ampel mit der Rennuhr von Rot auf Grün und beim Neustart zurück', () => {
   const track = new Track(), lights = new StartLights();
@@ -76,4 +79,30 @@ it.each(trackIds)('rahmt auf %s das gesamte Starterfeld von vorn ein', id => {
           }
     }
   }
+});
+
+it('schwenkt die Menükamera auf der Nordschleife nicht hinter das T13-Gebäude', () => {
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => undefined }) }) });
+  const track = new Track('nordschleife'), scenery = new Group(), surface = paint(0x808080);
+  const { obstacles } = circuit(track, scenery, { asphalt: new MeshPhysicalMaterial(), gravel: surface, grass: surface,
+    pitAsphalt: surface, sideMaterial: surface, rock: surface });
+  vi.unstubAllGlobals();
+  scenery.updateMatrixWorld(true);
+  const race = new Race(track, defaultOptions), garage = new Garage();
+  garage.setup(race.cars);
+  garage.update(race.cars, 1, track);
+  const camera = new PerspectiveCamera(46, 16 / 9), director = new Director(camera);
+  director.setObstacles(obstacles);
+  const car = garage.views[race.playerSlot].root.position, sight = new Raycaster(), toCar = new Vector3();
+  let closest = Infinity;
+  for (let elapsed = 0; elapsed < 2 * Math.PI / 0.28; elapsed += 0.1) {
+    director.reset();
+    director.update(race, garage, 1 / 60, 'menu', elapsed);
+    toCar.subVectors(car, camera.position);
+    sight.set(camera.position, toCar.clone().normalize());
+    sight.far = toCar.length();
+    expect(sight.intersectObjects(obstacles).length, `t = ${elapsed.toFixed(1)} s`).toBe(0);
+    closest = Math.min(closest, toCar.length());
+  }
+  expect(closest).toBeGreaterThan(7);
 });
