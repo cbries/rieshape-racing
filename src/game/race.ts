@@ -59,8 +59,9 @@ export class Race {
       const car = createCar(id, liveries[color][1], options.mode === 'watch' && !id ? 'N. Cruz' : aliases[id] ?? `KI ${id + 1}`,
         track.point(s, lateral, this.scratch));
       car.projection.index = track.at(s).s / track.step | 0;
+      if (track.id === 'monaco') car.projection.s = mod(s, track.length);
       projectSurface(car, track);
-      car.progress = track.id === 'nordschleife' ? car.projection.s - track.length : s;
+      car.progress = track.id === 'nordschleife' || track.id === 'monaco' ? car.projection.s - track.length : s;
       this.nextGate.push(0);
       this.cars.push(car);
       this.drivers.push(new Driver(track, options.difficulty, random(Math.floor(rng() * 4294967296)), lateral));
@@ -175,10 +176,10 @@ export class Race {
   private advance(car: Car, oldS: number) {
     const length = this.track.length;
     const before = car.progress;
-    const guarded = this.track.id === 'nordschleife';
+    const guarded = this.track.id === 'nordschleife' || this.track.id === 'monaco';
     const moved = mod(car.projection.s - (guarded ? before : oldS) + length / 2, length) - length / 2;
-    // Even at top speed one simulation tick is < 0.7 m. Allow for contact separation.
-    if (guarded && Math.abs(moved) > 3) {
+    // Allow contact separation while rejecting jumps to nearby, unrelated road segments.
+    if (guarded && Math.abs(moved) > (this.track.id === 'monaco' ? 4 : 3)) {
       this.stats.missedCheckpoints++;
       this.invalid.add(car.id);
       car.projection.s = mod(before, length);

@@ -36,23 +36,34 @@ export function previewMap(track: Track, canvas: HTMLCanvasElement) {
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#07181a'; ctx.lineWidth = 12; ctx.stroke(outline);
   ctx.strokeStyle = '#d1fe75'; ctx.lineWidth = 5; ctx.stroke(outline);
-  for (const s of [2970, 9660, 15320, 18550]) {
-    const p = track.at(s);
-    ctx.save(); ctx.translate(x(p.x), y(p.z)); ctx.rotate(Math.PI / 2 - p.h);
-    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, 8); ctx.lineTo(-7, -8); ctx.closePath();
-    ctx.lineWidth = 3; ctx.strokeStyle = '#07181a'; ctx.stroke();
-    ctx.fillStyle = '#ff9465'; ctx.fill(); ctx.restore();
-  }
   ctx.font = 'bold 20px system-ui'; ctx.fillStyle = '#c5dcdd';
   ctx.fillText('↑ N', 22, 36);
-  for (const [name, dx, dy] of [['T13', 12, 22], ['Bergwerk', 15, 3], ['Karussell', -94, 32],
-    ['Fuchsröhre', -143, -12], ['Pflanzgarten', 16, 15], ['Döttinger Höhe', 18, 23]] as const) {
-    const section = track.sections.find(s => s.name.endsWith(name));
-    if (!section) continue;
-    const p = track.at(section.s);
-    ctx.fillStyle = name === 'T13' ? '#ff825e' : '#e3fbf4';
-    ctx.beginPath(); ctx.arc(x(p.x), y(p.z), name === 'T13' ? 8 : 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillText(name, x(p.x) + dx, y(p.z) + dy);
+  if (track.id === 'nordschleife') {
+    for (const s of [2970, 9660, 15320, 18550]) {
+      const p = track.at(s);
+      ctx.save(); ctx.translate(x(p.x), y(p.z)); ctx.rotate(Math.PI / 2 - p.h);
+      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, 8); ctx.lineTo(-7, -8); ctx.closePath();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#07181a'; ctx.stroke();
+      ctx.fillStyle = '#ff9465'; ctx.fill(); ctx.restore();
+    }
+    for (const [name, dx, dy] of [['T13', 12, 22], ['Bergwerk', 15, 3], ['Karussell', -94, 32],
+      ['Fuchsröhre', -143, -12], ['Pflanzgarten', 16, 15], ['Döttinger Höhe', 18, 23]] as const) {
+      const section = track.sections.find(s => s.name.endsWith(name));
+      if (!section) continue;
+      const p = track.at(section.s);
+      ctx.fillStyle = name === 'T13' ? '#ff825e' : '#e3fbf4';
+      ctx.beginPath(); ctx.arc(x(p.x), y(p.z), name === 'T13' ? 8 : 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillText(name, x(p.x) + dx, y(p.z) + dy);
+    }
+  } else if (track.id === 'monaco') {
+    const featureNames = new Set(['Sainte-Dévote', 'Casino Square', 'Fairmont Hairpin', 'Tunnel', 'Piscine', 'La Rascasse']);
+    for (const section of track.sections) {
+      if (!featureNames.has(section.name)) continue;
+      const p = track.at(section.s);
+      ctx.fillStyle = section.name === 'Fairmont Hairpin' ? '#ff825e' : '#e3fbf4';
+      ctx.beginPath(); ctx.arc(x(p.x), y(p.z), section.name === 'Fairmont Hairpin' ? 7 : 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillText(section.name, x(p.x) + 7, y(p.z) - 7);
+    }
   }
 }
 

@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101a22">
-  <meta name="description" content="Rieshape Racing ist ein 3D-Arcade-Rennspiel im Browser mit vier Strecken, Zeitrennen und Mehrspieler.">
+  <meta name="description" content="Rieshape Racing ist ein 3D-Arcade-Rennspiel im Browser mit fünf Strecken, Zeitrennen und Mehrspieler.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Rieshape Racing">
-  <meta property="og:description" content="Vier Rennstrecken. Dein Rennen beginnt im Browser.">
+  <meta property="og:description" content="Fünf Rennstrecken. Dein Rennen beginnt im Browser.">
   <meta property="og:image" content="https://cbries.github.io/rieshape-racing/social-preview.png">
   <meta property="og:image:alt" content="Rieshape Racing: stilisierte Rennstrecke in den Bergen">
   <meta property="og:image:width" content="1200">
@@ -57,7 +57,7 @@
     <div class="menu-body">
       <div class="edition overline">MOTORSPORT <span>●</span> WEBGL ARCADE</div>
       <h1>RIESHAPE <span>RACING</span></h1>
-      <p class="lead">Acht Fahrer. Vier Rennstrecken.<br>Dein Rennen beginnt hier.</p>
+      <p class="lead">Acht Fahrer. Fünf Rennstrecken.<br>Dein Rennen beginnt hier.</p>
       <form id="setup">
         <div class="setup-grid">
           <label class="setup-track">RENNSTRECKE (OFFLINE)<select id="track"></select></label>
@@ -75,6 +75,16 @@
             </div>
             <small>Challenge: Eine Runde gegen sieben Experten gewinnen, ohne Autopilot, Kinderfahrmodus oder Zurücksetzen.</small>
             <small>Inoffizielle Rekonstruktion · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> · © GeoBasis-DE / LVermGeoRP</small>
+          </section>
+          <section id="monacoCard" aria-label="Monaco – Streets of Monte Carlo" hidden>
+            <div class="overline">MONACO / MITTELMEER <b>EXTREM</b></div>
+            <h2>Streets of Monte Carlo</h2>
+            <div class="ring-facts">3,337 km · 19 Kurven · Stadtkurs</div>
+            <canvas id="monacoPreview" width="680" height="344" aria-label="Streckenkarte des Circuit de Monaco"></canvas>
+            <canvas id="monacoProfile" width="680" height="104" aria-label="Angenähertes Höhenprofil des Circuit de Monaco"></canvas>
+            <p>Vom Boulevard Albert Ier durch Sainte-Dévote, Casino Square, Fairmont-Haarnadel, Tunnel und Hafen zurück ins Ziel.</p>
+            <div class="ring-facts">Persönliche Bestzeit <b id="monacoBest">—</b></div>
+            <small>Inoffizielle Rekonstruktion · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> · Höhenprofil angenähert</small>
           </section>
           <label>SPIELMODUS<select id="mode">
             <option value="race">Einzelrennen</option><option value="time">Zeitrennen</option>
@@ -122,11 +132,13 @@
         <li>Umgebungsbeleuchtung: <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy">Kloofendal 48d Partly Cloudy</a> von Greg Zaal (Poly Haven).</li>
       </ul>
       <p>Diese externen Assets stehen unter <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> und werden lokal mitgeliefert.</p>
-      <p>Nordschleife: eigenständige, inoffizielle Rekonstruktion ohne Verbindung zum Streckenbetreiber.</p>
+      <p>Nordschleife und Monaco: eigenständige, inoffizielle Rekonstruktionen ohne Verbindung zu den Streckenbetreibern.</p>
       <p>Streckenverlauf: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>,
         <a href="https://www.openstreetmap.org/relation/38566">Relation 38566</a> ·
         <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> ·
         <a id="trackData" download="nordschleife.json">Bearbeitete Streckendaten</a>.</p>
+      <p>Monaco-Streckenverlauf und Stadtmodell (Gebäude, Küste, Hafen, Straßen, Grünflächen, Bäume): © <a href="https://www.openstreetmap.org/relation/148194">OpenStreetMap-Mitwirkende, Relation 148194</a> ·
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Höhenprofil, Gelände und fehlende Gebäudehöhen sind gekennzeichnete Näherungen.</p>
       <p>Höhendaten <a href="https://geoshop.rlp.de/opendata-dgm1.html">DGM1</a>: © GeoBasis-DE / LVermGeoRP 2026, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>,
         <a href="https://www.lvermgeo.rlp.de/">www.lvermgeo.rlp.de</a> [Daten bearbeitet].</p>
       <form method="dialog"><button class="primary" type="submit" autofocus>SCHLIESSEN</button></form>

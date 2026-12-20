@@ -24,17 +24,17 @@ h1 span{display:block;color:var(--acid)}
 .lead{font-size:clamp(13px,1.4vw,17px);line-height:1.55;color:#d4e5e5;margin:0 0 18px;font-weight:530}
 .setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .setup-track{grid-column:1/-1}
-#ringCard{grid-column:1/-1;display:grid;gap:9px;padding:17px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--acid);border-radius:7px;font-size:13px;line-height:1.4}
-#ringCard b{float:right;color:var(--acid)}
-#ringCard h2{margin:0;font-size:36px;letter-spacing:-.055em;line-height:1;font-weight:950;font-style:italic}
+#ringCard,#monacoCard{grid-column:1/-1;display:grid;gap:9px;padding:17px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--acid);border-radius:7px;font-size:13px;line-height:1.4}
+#ringCard b,#monacoCard b{float:right;color:var(--acid)}
+#ringCard h2,#monacoCard h2{margin:0;font-size:36px;letter-spacing:-.055em;line-height:1;font-weight:950;font-style:italic}
 .ring-facts{font-variant-numeric:tabular-nums;font-weight:650}
-#ringCard canvas,#debugProfile{width:100%;display:block;border-radius:4px;background:#10262c}
-#ringCard p{margin:0}
-#ringCard small,#ringCard a{color:var(--muted)}
+#ringCard canvas,#monacoCard canvas,#debugProfile{width:100%;display:block;border-radius:4px;background:#10262c}
+#ringCard p,#monacoCard p{margin:0}
+#ringCard small,#ringCard a,#monacoCard small,#monacoCard a{color:var(--muted)}
 .ring-actions{display:flex;gap:6px}
 .ring-actions button{flex:1;padding-inline:6px}
 @media(min-width:910px) and (min-height:640px){
-  #ringCard{position:absolute;right:clamp(16px,4vw,62px);top:clamp(110px,14vh,168px);width:min(365px,36vw);max-height:calc(100vh - 142px);overflow:auto}
+  #ringCard,#monacoCard{position:absolute;right:clamp(16px,4vw,62px);top:clamp(110px,14vh,168px);width:min(365px,36vw);max-height:calc(100vh - 142px);overflow:auto}
 }
 label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.1em}
 select{width:100%;min-width:0;border:1px solid var(--line);border-radius:4px;background:#1a2934;color:#f3f9f8;font-size:13px;font-weight:700;letter-spacing:0;padding:9px 10px}

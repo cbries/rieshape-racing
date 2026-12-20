@@ -4,7 +4,8 @@ import type { Track } from '../track/track.ts';
 import type { Car } from '../vehicles/car.ts';
 
 export const STEP = 1 / 120;
-export const steeringLimit = (speed: number) => 0.53 / (1 + Math.max(0, speed - 9) * 0.036);
+export const steeringLimit = (speed: number, trackId?: Track['id']) =>
+  (trackId === 'monaco' ? 0.68 : 0.53) / (1 + Math.max(0, speed - 9) * 0.036);
 export const WHEELBASE = 2.64;
 export const paved = (surface: Car['surface']) => surface === 'asphalt' || surface === 'concrete';
 const friction = { asphalt: 1, grass: 0.48, gravel: 0.62, concrete: 0.92 };
@@ -16,7 +17,7 @@ export function integrate(c: Car, track: Track, dt: number, gripScale = 1) {
   const sx = Math.sin(c.h), sz = Math.cos(c.h);
   let f = c.vx * sx + c.vz * sz;
   let l = c.vx * sz - c.vz * sx;
-  const threeD = track.id === 'nordschleife', p = track.node(c.projection.index);
+  const threeD = track.id === 'nordschleife' || track.id === 'monaco', p = track.node(c.projection.index);
   const bank = threeD ? track.crossfall(p, c.projection.lateral) : 0;
   const cos = threeD ? Math.cos(c.h - p.h) : 1, sin = threeD ? Math.sin(c.h - p.h) : 0;
   const along = f * cos - l * sin;
@@ -36,7 +37,7 @@ export function integrate(c: Car, track: Track, dt: number, gripScale = 1) {
   const resistance = Math.min(Math.abs(f) / dt, drag + stopping);
   const parked = !throttle && !brake && Math.abs(f) < 0.04 && !flying;
   f = clamp(f + (force + (parked ? 0 : gradeForce) - Math.sign(f) * resistance) * dt, -8.5, threeD ? 72 : 64);
-  c.steer += (steer * steeringLimit(Math.abs(f)) - c.steer) * blend(13, dt);
+  c.steer += (steer * steeringLimit(Math.abs(f), track.id) - c.steer) * blend(13, dt);
   const yawLimit = (handbrake ? 16 : 12.5) * grip * (1 - Math.abs(transfer) * 0.45) / Math.max(7, Math.abs(f));
   const support = sideForce / Math.max(7, Math.abs(f));
   const yaw = clamp(Math.tan(c.steer) * f / WHEELBASE, Math.min(0, support - yawLimit), Math.max(0, support + yawLimit));
@@ -105,7 +106,8 @@ function railContact(c: Car, track: Track, depth: number) {
 }
 
 export function projectSurface(c: Car, track: Track) {
-  track.project(c.x, c.z, c.projection.index, c.projection);
+  track.project(c.x, c.z, c.projection.index, c.projection,
+    track.id === 'monaco' ? c.projection.s : undefined);
   c.y = c.projection.y;
   c.surface = track.surfaceAt(c.projection.lateral, c.projection.s);
 }

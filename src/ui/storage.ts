@@ -17,6 +17,7 @@ export interface Saved {
   settings: { quality: Quality; environment: Environment; theme: Theme; volume: number; effects: boolean; sensitivity: number; assist: boolean; childMode: boolean };
   track: TrackId;
   ringRevision: string;
+  monacoRevision: string;
   ghost?: number[];
   bestByTrack: Partial<Record<TrackId, number>>;
   results: Result[];
@@ -27,6 +28,7 @@ const key = 'apex-ridge-v1';
 const defaultSaved = (): Saved => ({
   settings: { quality: 'Medium', environment: 'Clear', theme: 'apex', volume: 0.55, effects: true, sensitivity: 1, assist: true, childMode: false },
   track: 'nordschleife', ringRevision: trackVersion('nordschleife'), bestByTrack: {}, results: [], unlocked: [0, 1, 2, 3, 4, 5],
+  monacoRevision: trackVersion('monaco'),
   driver: { name: '', externalAvatars: false },
 });
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
@@ -74,6 +76,10 @@ export function load(notify: (message: string) => void): Saved {
       delete saved.bestByTrack.nordschleife;
       saved.results = saved.results.filter(result => result.track !== 'nordschleife');
     } else if (validTrace(data.ghost)) saved.ghost = data.ghost;
+    if (data.monacoRevision !== saved.monacoRevision) {
+      delete saved.bestByTrack.monaco;
+      saved.results = saved.results.filter(result => result.track !== 'monaco');
+    }
     if (Array.isArray(data.unlocked)) for (const color of data.unlocked)
       if (scalar(color, 6, 7) && Number.isInteger(color) && !saved.unlocked.includes(color)) saved.unlocked.push(color);
   } catch (error) {

@@ -164,7 +164,7 @@ export class Driver {
   control(car: Car, dt: number) {
     const p = this.personality, track = this.track, speed = Math.max(0, car.speed);
     const s = car.projection.s, base = track.at(s);
-    const narrow = track.id === 'nordschleife';
+    const narrow = track.id === 'nordschleife' || track.id === 'monaco';
     const ahead = track.at(s + speed * 0.8);
     const room = narrow ? Math.min(base.width - 1.65, ahead.width - 1.65, base.passing && ahead.passing ? 3.25 : 1.85) : 7;
     this.lane = clamp(this.lane, -room, room);
@@ -178,7 +178,7 @@ export class Driver {
     const skidCorrection = clamp(car.slip * (narrow ? 0.005 : 0.024), -0.09, 0.09);
     const steer = this.state === 'unstick'
       ? clamp(-angle(base.h - car.h) * 1.9 + Math.sign(car.projection.lateral) * 0.48, -1, 1)
-      : clamp((delta + skidCorrection) / steeringLimit(speed), -1, 1);
+      : clamp((delta + skidCorrection) / steeringLimit(speed, track.id), -1, 1);
     car.input.steer += (steer - car.input.steer) * blend(p.response, dt);
     const margin = narrow && (!base.passing || !ahead.passing) ? 0.08 * Math.max(0, Math.abs(car.projection.lateral) - 1.2) : 0;
     const error = this.targetSpeed * (1 - margin) - car.speed;

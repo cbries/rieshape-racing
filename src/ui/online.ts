@@ -76,7 +76,8 @@ export class Online {
     }
     if (import.meta.env.MODE !== 'pages' && (invite && roomCode.test(invite) || resume)) this.open();
     const openBrowser = (ranks: boolean) => {
-      const initial = select('track').value === 'nordschleife' ? 'nordschleife' : 'ridge';
+      const selected = select('track').value;
+      const initial = selected === 'nordschleife' || selected === 'monaco' ? selected : 'ridge';
       select('roomTrack').value = select('rankTrack').value = select('profileTrack').value = initial;
       if (ranks) {
         this.step = 'choice';

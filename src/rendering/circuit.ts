@@ -6,6 +6,8 @@ import { batch } from './batch.ts';
 import { Eifel } from './eifel.ts';
 import { FinishFlag } from './finish-flag.ts';
 import { landscape } from './landscape.ts';
+import { covered, monacoCity } from './monaco.ts';
+import type { KeepOut } from './monaco.ts';
 import { StartLights } from './start-lights.ts';
 
 export const paint = (color: T.ColorRepresentation, roughness = 0.83, metalness = 0) =>
@@ -100,7 +102,9 @@ export function label(text: string, background: string, foreground: string, rati
   return new T.MeshBasicMaterial({ map: texture, side: T.DoubleSide });
 }
 
-function strip(track: Track, target: T.Group, a: number, b: number, lift: number, material: T.Material,
+type Lateral = number | ((node: number) => number);
+
+function strip(track: Track, target: T.Group, a: Lateral, b: Lateral, lift: number, material: T.Material,
   mask: (i: number) => boolean = () => true, lower = lift, start = 0, count = track.nodes.length,
   atGround?: 'a' | 'b', texture?: 'asphalt' | 'gravel' | 'grass') {
   const xyz: number[] = [], uv: number[] = [], indices: number[] = [], colors: number[] = [];
@@ -112,8 +116,9 @@ function strip(track: Track, target: T.Group, a: number, b: number, lift: number
     const phase = s / track.length * Math.PI * 2;
     const line = 2.3 * Math.sin(phase * 5 + 0.9) + 1.15 * Math.sin(phase * 9);
     const strength = 0.29 + 0.11 * Math.sin(phase * 17);
+    const from = typeof a === 'number' ? a : a(start + i), to = typeof b === 'number' ? b : b(start + i);
     for (let j = 0; j <= columns; j++) {
-      const t = j / columns, lateral = T.MathUtils.lerp(a, b, t);
+      const t = j / columns, lateral = T.MathUtils.lerp(from, to, t);
       track.point(s, lateral, point);
       const groundEdge = (j === 0 && atGround === 'a') || (j === columns && atGround === 'b');
       xyz.push(point.x, groundEdge ? -2.06 : point.y + T.MathUtils.lerp(lift, lower, t), point.z);
@@ -180,35 +185,47 @@ function arcadeRoad(track: Track, group: T.Group, surfaces: ReturnType<typeof ci
   for (const material of [steel, zinc, railValley]) material.side = T.DoubleSide;
   const railProfile = [[0.08, 0.49], [-0.08, 0.56], [-0.09, 0.65], [0.07, 0.72],
     [-0.09, 0.80], [-0.08, 0.89], [0.08, 0.96]];
-  landscape(track, group, rock);
-  const dirt = new T.PlaneGeometry(2300, 2300);
-  dirt.rotateX(-Math.PI / 2);
-  const groundUv = dirt.getAttribute('uv'), groundPosition = dirt.getAttribute('position');
-  for (let i = 0; i < groundUv.count; i++) groundUv.setXY(i, groundPosition.getX(i) / 4, -groundPosition.getZ(i) / 4);
-  const ground = new T.Mesh(dirt, grass); ground.position.y = -2.05; ground.receiveShadow = true; group.add(ground);
+  const monaco = track.id === 'monaco', tunnel = track.tunnel;
+  if (!monaco) {
+    landscape(track, group, rock);
+    const dirt = new T.PlaneGeometry(2300, 2300);
+    dirt.rotateX(-Math.PI / 2);
+    const groundUv = dirt.getAttribute('uv'), groundPosition = dirt.getAttribute('position');
+    for (let i = 0; i < groundUv.count; i++) groundUv.setXY(i, groundPosition.getX(i) / 4, -groundPosition.getZ(i) / 4);
+    const ground = new T.Mesh(dirt, grass); ground.position.y = -2.05; ground.receiveShadow = true; group.add(ground);
+  }
   const n = track.nodes.length;
+  const edgeAt = (i: number) => track.node(i).width, railAt = (i: number) => track.node(i).rail;
+  const paved = (i: number) => {
+    const s = i * track.step;
+    return Math.max(railAt(i) + 0.3, tunnel && s > tunnel.start - 1 && s < tunnel.end + 1 ? 6.35 : 0);
+  };
+  const span = (base: (i: number) => number, a: number, b: number, sign: number): [Lateral, Lateral] =>
+    sign > 0 ? [i => base(i) + a, i => base(i) + b] : [i => -base(i) - b, i => -base(i) - a];
   for (let start = 0; start < n; start += 48) {
     const section = new T.Group(); group.add(section);
     const count = Math.min(48, n - start), yes = () => true;
-    strip(track, section, -track.width, track.width, 0.02, asphalt, yes, 0.02, start, count, undefined, 'asphalt');
+    if (monaco) strip(track, section, i => -paved(i), paved, 0.02, asphalt, yes, 0.02, start, count, undefined, 'asphalt');
+    else strip(track, section, -track.width, track.width, 0.02, asphalt, yes, 0.02, start, count, undefined, 'asphalt');
     for (const sign of [-1, 1]) {
-      const edge = track.width * sign;
       const bands = (a: number, b: number, height: number, mat: T.Material, texture?: 'gravel' | 'grass') => {
-        const x = edge + a * sign, y = edge + b * sign;
-        strip(track, section, Math.min(x, y), Math.max(x, y), height, mat, yes, height, start, count, undefined, texture);
+        const [x, y] = span(edgeAt, a, b, sign);
+        strip(track, section, x, y, height, mat, yes, height, start, count, undefined, texture);
       };
-      bands(0, 4.1, -0.035, gravel, 'gravel'); bands(4.1, 7.6, -0.035, grass, 'grass');
-      if (sign > 0) strip(track, section, edge + 7.6, edge + 12.5, -0.05, sideMaterial, yes, 0, start, count, 'b', 'grass');
-      else strip(track, section, edge - 12.5, edge - 7.6, 0, sideMaterial, yes, -0.05, start, count, 'a', 'grass');
+      if (!monaco) {
+        const edge = track.width * sign;
+        bands(0, 4.1, -0.035, gravel, 'gravel'); bands(4.1, 7.6, -0.035, grass, 'grass');
+        if (sign > 0) strip(track, section, edge + 7.6, edge + 12.5, -0.05, sideMaterial, yes, 0, start, count, 'b', 'grass');
+        else strip(track, section, edge - 12.5, edge - 7.6, 0, sideMaterial, yes, -0.05, start, count, 'a', 'grass');
+      }
       bands(-0.2, 0, 0.041, paintWhite);
       for (const [phase, mat] of [red, paintWhite].entries()) {
-        strip(track, section, Math.min(edge, edge + sign * 0.72), Math.max(edge, edge + sign * 0.72),
-          0.08, mat, i => Math.floor(i / 2) % 2 === phase, 0.08, start, count);
+        const [x, y] = span(edgeAt, 0, 0.72, sign);
+        strip(track, section, x, y, 0.08, mat, i => Math.floor(i / 2) % 2 === phase, 0.08, start, count);
       }
-      const rail = track.barrier * sign;
       for (let k = 1; k < railProfile.length; k++) {
         const [a, y] = railProfile[k - 1], [b, z] = railProfile[k];
-        strip(track, section, rail + sign * a, rail + sign * b, y,
+        strip(track, section, i => sign * (railAt(i) + a), i => sign * (railAt(i) + b), y,
           k === 3 || k === 4 ? railValley : zinc, yes, z, start, count);
       }
     }
@@ -221,16 +238,84 @@ function arcadeRoad(track: Track, group: T.Group, surfaces: ReturnType<typeof ci
   let post = 0;
   let marker = 0;
   for (let i = 0; i < n; i += 4) for (const side of [-1, 1]) {
-    track.point(i * track.step, side * (track.barrier + 0.16), point);
+    track.point(i * track.step, side * (railAt(i) + 0.16), point);
     obj.position.set(point.x, point.y + 0.45, point.z); obj.rotation.set(0, point.h, 0); obj.updateMatrix();
     posts.setMatrixAt(post++, obj.matrix);
     if (i % 12 === 0) {
-      track.point(i * track.step, side * (track.barrier - 0.12), point);
+      track.point(i * track.step, side * (railAt(i) - 0.12), point);
       obj.position.set(point.x, point.y + 0.85, point.z); obj.updateMatrix();
       markers.setMatrixAt(marker++, obj.matrix);
     }
   }
   group.add(posts, markers);
+}
+
+export function monacoSites(track: Track) {
+  const point = { x: 0, y: 0, z: 0, h: 0 }, s = 2814, reach = 23.3;
+  const a = track.point(s - reach, 8.75, { x: 0, y: 0, z: 0, h: 0 });
+  const b = track.point(s + reach, 8.75, { x: 0, y: 0, z: 0, h: 0 });
+  const h = Math.atan2(b.x - a.x, b.z - a.z), c = Math.cos(h), sin = Math.sin(h);
+  track.point(s, 0, point);
+  const stand = { x: (a.x + b.x) / 2 + 0.7 * c, y: point.y, z: (a.z + b.z) / 2 - 0.7 * sin, h };
+  const keepOut: KeepOut[] = [
+    { x: stand.x + 4.125 * c, z: stand.z - 4.125 * sin, h, halfLat: 5.8, halfAlong: 24.3, y: stand.y - 0.1 },
+  ];
+  track.point(29, -29, point);
+  keepOut.push({ x: point.x, z: point.z, h: point.h, halfLat: 4.5, halfAlong: 23.5, y: point.y });
+  track.point(13, -21.5, point);
+  keepOut.push({ x: point.x, z: point.z, h: point.h, halfLat: 5, halfAlong: 57, y: point.y - 0.3 });
+  return { stand, keepOut };
+}
+
+function monacoTunnel(track: Track, group: T.Group) {
+  if (!track.tunnel) return;
+  const [start, end] = [track.tunnel.start, track.tunnel.end];
+  const profile: readonly [number, number][] = [
+    [-6.2, 0], [-6.2, 3.8], [-5.2, 4.9], [-3.6, 5.7], [0, 6.1],
+    [3.6, 5.7], [5.2, 4.9], [6.2, 3.8], [6.2, 0],
+  ];
+  const segments = Math.ceil((end - start) / 4), positions: number[] = [], indices: number[] = [];
+  const point = { x: 0, y: 0, z: 0, h: 0 };
+  for (let i = 0; i <= segments; i++) {
+    const s = start + (end - start) * i / segments;
+    for (const [lateral, height] of profile) {
+      track.point(s, lateral, point);
+      positions.push(point.x, point.y + height, point.z);
+    }
+    if (i < segments) for (let j = 0; j < profile.length - 1; j++) {
+      const a = i * profile.length + j, b = a + profile.length;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices); geometry.computeVertexNormals();
+  const shell = new T.Mesh(geometry, paint(0x67696a, 0.92));
+  shell.material.side = T.DoubleSide;
+  // Stands in for the tunnel lighting; ambient alone tints the ceiling with the ground bounce.
+  shell.material.emissive.setHex(0x45423b);
+  shell.receiveShadow = true;
+  group.add(shell);
+
+  const lamps = new T.InstancedMesh(new T.BoxGeometry(0.92, 0.11, 0.48),
+    new T.MeshBasicMaterial({ color: 0xffdf9c }), Math.floor((end - start) / 22));
+  let lamp = 0;
+  for (let s = start + 11; s < end; s += 22) {
+    track.point(s, 0, point);
+    transformAt(track, s, 5.72, lamps, lamp++, point);
+  }
+  lamps.count = lamp;
+  group.add(lamps);
+}
+
+function transformAt(track: Track, s: number, y: number, mesh: T.InstancedMesh,
+  index: number, point: { x: number; y: number; z: number; h: number }) {
+  track.point(s, 0, point);
+  const transform = new T.Object3D();
+  transform.position.set(point.x, point.y + y, point.z);
+  transform.rotation.y = point.h;
+  transform.updateMatrix();
+  mesh.setMatrixAt(index, transform.matrix);
 }
 
 export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeof circuitSurfaces>) {
@@ -241,7 +326,10 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
   const obj = new T.Object3D(), point = { x: 0, y: 0, z: 0, h: 0 };
   const n = track.nodes.length;
   const stream = track.id === 'nordschleife' ? new Eifel(track, group, surfaces) : undefined;
+  const sites = track.id === 'monaco' ? monacoSites(track) : undefined;
+  const scenery = sites ? monacoCity(track, group, sites.keepOut) : undefined;
   if (!stream) arcadeRoad(track, group, surfaces, paintWhite, steel, zinc);
+  if (sites) monacoTunnel(track, group);
   const grid = new T.Group(); group.add(grid);
   track.point(0, 0, point); grid.position.set(point.x, point.y, point.z); grid.rotation.y = point.h;
   const square = stream ? track.width / 8 : 1.03;
@@ -293,7 +381,7 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
     sign.position.set(3.3, 1.95, 0); sign.rotation.y = Math.PI / 2;
     control.add(sign); group.add(control);
     batch(grid, true);
-    return { startLights, finishFlag, stream, obstacles: [control] };
+    return { startLights, finishFlag, stream, obstacles: [control], scenery };
   }
 
   strip(track, group, -26, -17, -0.08, pitAsphalt, () => true, -0.08, -22, 57);
@@ -303,8 +391,13 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
   pit.position.set(point.x, point.y, point.z); pit.rotation.y = point.h;
   box(pit, dark, 0, 2, 0, 6, 4, 45); box(pit, roof, 0, 4.2, 0, 8, 0.36, 46);
   for (let i = -3; i <= 3; i++) box(pit, glass, 3.05, 1.7, i * 6.3, 0.16, 2.9, 5.5);
-  const stand = new T.Group(); group.add(stand); track.point(-20, 27, point);
-  stand.position.set(point.x, point.y, point.z); stand.rotation.y = point.h;
+  const stand = new T.Group(); group.add(stand);
+  if (sites) {
+    stand.position.set(sites.stand.x, sites.stand.y, sites.stand.z); stand.rotation.y = sites.stand.h;
+  } else {
+    track.point(-20, 27, point);
+    stand.position.set(point.x, point.y, point.z); stand.rotation.y = point.h;
+  }
   const concrete = paint(0x969da0), tread = paint(0xc0c6c5), roofMetal = paint(0x3c5965, 0.46, 0.48);
   const count = 7 * 54;
   const seats = new T.InstancedMesh(new T.BoxGeometry(0.47, 0.10, 0.48), paint(0xffffff, 0.68), count);
@@ -381,16 +474,20 @@ export function circuit(track: Track, group: T.Group, surfaces: ReturnType<typeo
     batch(sign, true);
   };
   for (let i = 0; i < 25; i++) {
-    track.point(i * track.length / 25 + 15, i % 2 ? -16.5 : 16.5, point);
-    mountedSign(billboard, brands[i % brands.length], i % 2 ? Math.PI / 2 : -Math.PI / 2, 1.65, true);
+    const s = i * track.length / 25 + 15, side = i % 2 ? -1 : 1;
+    if (covered(track, s, 6)) continue;
+    track.point(s, side * (sites ? track.railAt(s) + 0.35 : 16.5), point);
+    mountedSign(billboard, brands[i % brands.length], -side * Math.PI / 2, 1.65, true);
   }
   for (let i = 0; i < n; i += 9) {
     if (Math.abs(track.node(i).curvature) < 0.023 || Math.abs(track.node(i - 9).curvature) >= 0.023) continue;
     for (let j = 0; j < 3; j++) {
-      track.point(i * track.step - distances[j], track.width + 2.2, point);
+      const s = i * track.step - distances[j];
+      if (covered(track, s, 2)) continue;
+      track.point(s, track.node(Math.round(s / track.step)).width + 2.2, point);
       mountedSign(brakeSign, braking[j], Math.PI, 1.34, false);
     }
   }
 
-  return { startLights, finishFlag, stream, obstacles: [pit, stand] };
+  return { startLights, finishFlag, stream, obstacles: [pit, stand], scenery };
 }

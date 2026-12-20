@@ -91,6 +91,7 @@ export class View {
   reset(race: Race) {
     if (this.track.id !== race.track.id) {
       this.circuit.stream?.dispose();
+      this.circuit.scenery?.dispose();
       const geometries = new Set<T.BufferGeometry>(), materials = new Set<T.Material>(), textures = new Set<T.Texture>();
       const shared = new Set<T.Material>(Object.values(this.circuitMaterials));
       for (const root of [this.terrain, this.debug.root]) root.traverse(object => {
@@ -123,6 +124,7 @@ export class View {
     this.atmosphere.set(environment);
     this.effects.setRain(environment === 'Rain');
     this.garage.setNight(environment === 'Night');
+    this.circuit.scenery?.night(environment === 'Night');
     const wet = environment === 'Rain';
     this.circuitMaterials.asphalt.roughness = wet ? 0.3 : 0.8;
     this.circuitMaterials.asphalt.clearcoat = wet ? 0.82 : 0.08;
@@ -160,6 +162,7 @@ export class View {
     const subject = race.cars[this.director.focus];
     this.debug.update(race, debug);
     this.circuit.stream?.update(subject, this.camera.position, this.level, this.debug.chunks);
+    this.circuit.scenery?.update(reducedMotion ? 0 : this.total);
     let wet = 1;
     if (this.circuit.stream && race.options.environment === 'Rain') {
       wet = shower(subject.projection.s, race.track.length, race.clock);

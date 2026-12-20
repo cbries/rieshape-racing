@@ -6,7 +6,7 @@ import type { Tile } from '../src/rendering/eifel-terrain.ts';
 import { tileSize } from '../src/rendering/eifel.ts';
 import { concrete, Track, trackIds } from '../src/track/track.ts';
 
-it.each(trackIds.filter(id => id !== 'nordschleife'))('verankert den Wald von %s auf Vorbergen und Berghängen abseits der Strecke', id => {
+it.each(trackIds.filter(id => id !== 'nordschleife' && id !== 'monaco'))('verankert den Wald von %s auf Vorbergen und Berghängen abseits der Strecke', id => {
   const track = new Track(id), group = new Group();
   landscape(track, group);
   const ground = group.children[0];
