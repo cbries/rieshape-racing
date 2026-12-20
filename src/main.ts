@@ -156,7 +156,13 @@ function boot() {
     applySettings(); save(saved, notify);
   });
   for (const id of trackIds) trackSelect.add(new Option(layouts[id].name, id));
-  element('trackData', HTMLAnchorElement).href = new URL('./track/nordschleife.json', import.meta.url).href;
+  const trackData = element('trackData', HTMLAnchorElement);
+  const setTrackData = () => {
+    const dataFile = selectedTrack.id === 'monaco' ? 'monaco.json' : 'nordschleife.json';
+    trackData.href = new URL(`./track/${dataFile}`, import.meta.url).href;
+    trackData.download = dataFile;
+  };
+  setTrackData();
   trackSelect.value = saved.track;
   trackSelect.addEventListener('change', () => {
     const id = trackSelect.value;
@@ -164,7 +170,7 @@ function boot() {
     if (id === selectedTrack.id) return;
     selectedTrack = id === 'ridge' ? ridge : new Track(id);
     saved.track = id;
-    preview(); trackSummary(); save(saved, notify);
+    setTrackData(); preview(); trackSummary(); save(saved, notify);
   });
   function preview() {
     race = new Race(selectedTrack, { ...defaultOptions, color, environment: saved.settings.environment });
@@ -174,13 +180,21 @@ function boot() {
   function trackSummary() {
     byId('trackName').textContent = selectedTrack.name.toUpperCase();
     const ring = selectedTrack.id === 'nordschleife';
-    byId('distance').textContent = ring ? (selectedTrack.length / 1000).toFixed(3).replace('.', ',') : (selectedTrack.length / 1000).toFixed(2);
+    const monaco = selectedTrack.id === 'monaco';
+    byId('distance').textContent = ring || monaco ? (selectedTrack.length / 1000).toFixed(3).replace('.', ',') :
+      (selectedTrack.length / 1000).toFixed(2);
     byId('record').textContent = formatTime(saved.bestByTrack[selectedTrack.id] ?? Infinity);
     byId('ringCard').hidden = !ring;
+    byId('monacoCard').hidden = !monaco;
     if (ring) {
       previewMap(selectedTrack, element('ringPreview', HTMLCanvasElement));
       profile(selectedTrack, element('ringProfile', HTMLCanvasElement));
       byId('ringBest').textContent = byId('record').textContent;
+    }
+    if (monaco) {
+      previewMap(selectedTrack, element('monacoPreview', HTMLCanvasElement));
+      profile(selectedTrack, element('monacoProfile', HTMLCanvasElement));
+      byId('monacoBest').textContent = byId('record').textContent;
     }
   }
   for (let n = 0; n < 8; n++) opponents.add(new Option(String(n), String(n)));

@@ -14,7 +14,7 @@ export function childAssist(input: Controls, car: Car, track: Track, grip: numbe
   const dx = target.x - car.x, dz = target.z - car.z;
   const heading = angle(Math.atan2(dx, dz) - car.h);
   const delta = Math.atan2(2 * WHEELBASE * Math.sin(heading), Math.max(4, Math.hypot(dx, dz)));
-  const guide = clamp((delta + clamp(car.slip * 0.024, -0.09, 0.09)) / steeringLimit(speed), -1, 1);
+  const guide = clamp((delta + clamp(car.slip * 0.024, -0.09, 0.09)) / steeringLimit(speed, track.id), -1, 1);
   const targetSpeed = Math.min(22, track.at(car.projection.s + 2 + speed * 0.3).speed * 0.72 * Math.sqrt(grip));
   const excess = speed - targetSpeed;
   const brake = Math.max(input.brake, clamp(excess * 0.3, 0, 1));

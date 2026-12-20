@@ -27,3 +27,13 @@ The banked concrete sections, surface patches, fan lettering, signs, barriers, f
 The [GitHub Pages screenshots](pages/nordschleife/) are in-game captures with the interface hidden: the T13 grid in cinema mode and eight-car races at the Caracciola-Karussell and Pflanzgarten. They are served only on the landing page, not bundled with the game.
 
 This is an independent, unofficial reconstruction. The data licenses do not grant trademark rights. The [operator's licensing page](https://nuerburgring.de/business/vip-business/licensing?locale=de) identifies protected names, logos and track silhouettes. Clarify rights for the intended public or commercial use with the rights holder before publishing. See the [technical report](docs/NORDSCHLEIFE.md) for processing, measurements and limitations.
+
+## Monaco geographic data
+
+The following data are **not CC0**. Keep the credit when redistributing the derived course or city model.
+
+- **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Relation 148194](https://www.openstreetmap.org/relation/148194), version 61, [OSM API](https://api.openstreetmap.org/api/0.6/relation/148194/full.json): centre line and section names, exported by the [track generator](scripts/generate-monaco.py) into the [station database](src/track/monaco.json). The [city generator](scripts/generate-monaco-city.py) reads buildings, coastline, harbour structures, streets, green areas, pools and trees through the Overpass API (OSM state of 2026-12-19) and writes the [city model](src/track/monaco-city.json). Both derived files are offered under ODbL 1.0.
+
+OSM has no elevation data for this area. The circuit profile, the terrain relief and missing building heights are documented approximations, not survey data. Facades, yachts, trees, quay walls, the grandstand and the tunnel are original procedural models; no downloaded meshes or photos are bundled.
+
+This is an independent, unofficial reconstruction. The data license does not grant trademark rights or an official release of names or track silhouettes. See the [technical report](docs/MONACO.md) for processing and limitations.

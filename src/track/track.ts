@@ -1,5 +1,6 @@
 import { angle, clamp, lerp, mod } from '../core/math.ts';
 import survey from './nordschleife.json' with { type: 'json' };
+import monacoSurvey from './monaco.json' with { type: 'json' };
 
 export const layouts = {
   ridge: {
@@ -32,14 +33,18 @@ export const layouts = {
   nordschleife: {
     name: 'Nürburgring Nordschleife',
   },
+  monaco: {
+    name: 'Monaco · Streets of Monte Carlo',
+  },
 } as const;
 export type TrackId = keyof typeof layouts;
-export const trackIds = ['ridge', 'pine', 'summit', 'nordschleife'] as const satisfies readonly TrackId[];
+export const trackIds = ['ridge', 'pine', 'summit', 'nordschleife', 'monaco'] as const satisfies readonly TrackId[];
 export const isTrack = (value: unknown): value is TrackId => trackIds.some(id => id === value);
-export const trackVersion = (id: TrackId) => id === 'nordschleife' ? survey.revision : '1';
+export const trackVersion = (id: TrackId) => id === 'nordschleife' ? survey.revision : id === 'monaco' ? monacoSurvey.revision : '1';
 export const gridSlot = (id: number, count: number, track?: Track) => ({
   s: -7 - Math.floor(id / 2) * 7.6,
-  lateral: count === 1 ? 0 : (id % 2 === 0 ? -1 : 1) * (track?.id === 'nordschleife' ? 2.15 : 3.2),
+  lateral: count === 1 ? 0 : (id % 2 === 0 ? -1 : 1) *
+    (track?.id === 'nordschleife' ? 2.15 : track?.id === 'monaco' ? 1.55 : 3.2),
 });
 const cubic = (a: number, b: number, c: number, d: number, t: number) =>
   b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
@@ -69,7 +74,16 @@ function surveyedNode(s: number) {
     width, rail: width + 4.6, bank: sample(4) / 1000, bowl };
 }
 
-function arcadeLine(id: Exclude<TrackId, 'nordschleife'>) {
+function monacoNode(s: number) {
+  const f = s / monacoSurvey.step, i = Math.floor(f);
+  const [a, b, c, d] = [-1, 0, 1, 2].map(k => monacoSurvey.samples[mod(i + k, monacoSurvey.samples.length)]);
+  const sample = (column: number) => cubic(a[column], b[column], c[column], d[column], f - i);
+  const width = sample(3) / 100;
+  return { x: sample(0) / 1000, y: sample(1) / 1000, z: sample(2) / 1000,
+    width, rail: width + 1.35, bank: 0, bowl: 0 };
+}
+
+function arcadeLine(id: Exclude<TrackId, 'nordschleife' | 'monaco'>) {
   const { knots } = layouts[id];
   const raw: { x: number; y: number; z: number; s: number }[] = [];
   let s = 0;
@@ -95,13 +109,15 @@ export class Track {
   readonly length: number;
   readonly step: number;
   readonly checkpoints: number;
+  readonly tunnel: { start: number; end: number } | undefined;
 
   constructor(id: TrackId = 'ridge') {
     this.id = id;
-    this.sections = id === 'nordschleife' ? survey.sections : [];
+    this.sections = id === 'nordschleife' ? survey.sections : id === 'monaco' ? monacoSurvey.sections : [];
     this.bridges = id === 'nordschleife' ? survey.bridges : [];
-    const raw = id === 'nordschleife' ? undefined : arcadeLine(id);
-    this.length = raw ? raw[raw.length - 1].s : survey.length;
+    this.tunnel = id === 'monaco' ? { start: monacoSurvey.tunnel[0], end: monacoSurvey.tunnel[1] } : undefined;
+    const raw = id === 'nordschleife' || id === 'monaco' ? undefined : arcadeLine(id);
+    this.length = raw ? raw[raw.length - 1].s : id === 'nordschleife' ? survey.length : monacoSurvey.length;
     const n = Math.ceil(this.length / 2);
     this.step = this.length / n;
     this.checkpoints = Math.ceil(this.length / 9);
@@ -113,7 +129,7 @@ export class Track {
         const a = raw[j], b = raw[j + 1], t = (s - a.s) / (b.s - a.s);
         position = { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t),
           width: 8.5, rail: 16, bank: 0, bowl: 0 };
-      } else position = surveyedNode(s);
+      } else position = id === 'nordschleife' ? surveyedNode(s) : monacoNode(s);
       this.nodes.push({ ...position, s, h: 0, grade: 0, dip: 0, curvature: 0, speed: 0, ideal: 0, braking: false, passing: true });
     }
     for (let i = 0; i < n; i++) {
@@ -188,17 +204,21 @@ export class Track {
     return out;
   }
 
-  project(x: number, z: number, hint: number, out: Projection) {
+  project(x: number, z: number, hint: number, out: Projection, stationHint?: number) {
     let best = Infinity;
-    for (let j = hint - 7; j <= hint + 7; j++) {
+    const radius = this.id === 'monaco' ? 1 : 7;
+    for (let j = hint - radius; j <= hint + radius; j++) {
       const a = this.node(j), b = this.node(j + 1);
       const dx = b.x - a.x, dz = b.z - a.z;
       const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
       const ex = x - a.x - t * dx, ez = z - a.z - t * dz, d = ex * ex + ez * ez;
-      if (d >= best) continue;
-      best = d;
+      const station = mod(a.s + t * this.step, this.length);
+      const along = stationHint === undefined ? 0 : mod(station - stationHint + this.length / 2, this.length) - this.length / 2;
+      const score = d + (this.id === 'monaco' ? 0.25 * along ** 2 + 0.08 * (j - hint) ** 2 : 0);
+      if (score >= best) continue;
+      best = score;
       out.index = mod(j, this.nodes.length);
-      out.s = mod(a.s + t * this.step, this.length);
+      out.s = station;
       out.lateral = (ex * dz - ez * dx) / Math.hypot(dx, dz);
       out.y = lerp(elevation(a, out.lateral), elevation(b, out.lateral), t);
     }

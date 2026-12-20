@@ -4,7 +4,7 @@
 
 [Trailer in voller Auflösung ansehen](public/rieshape-trailer.mp4)
 
-3D-Arcade-Rennspiel für aktuelle Browser mit WebGL 2. Neben drei kurzen, fiktiven Strecken gibt es die **Nürburgring Nordschleife – Green Hell** als inoffizielle Rekonstruktion aus offenen Geodaten. PBR-Oberflächen, HDRI-Beleuchtung und sieben Tageszeit-/Wetterprofile sind lokal gebündelt. Offline wird kein Backend benötigt; Mehrspieler läuft auf einem eigenen Dedicated Server ohne externe Dienste.
+3D-Arcade-Rennspiel für aktuelle Browser mit WebGL 2. Neben drei kurzen, fiktiven Strecken gibt es die **Nürburgring Nordschleife – Green Hell** und **Monaco – Streets of Monte Carlo** als inoffizielle Rekonstruktionen aus offenen Geodaten. PBR-Oberflächen, HDRI-Beleuchtung und sieben Tageszeit-/Wetterprofile sind lokal gebündelt. Offline wird kein Backend benötigt; Mehrspieler läuft auf einem eigenen Dedicated Server ohne externe Dienste.
 
 [RiesApps-Startseite](https://cbries.github.io/rieshape-racing/) · [Rieshape Racing spielen](http://37.120.186.227:11337/) · [GitHub Sponsors](https://github.com/sponsors/cbries)
 
@@ -48,7 +48,7 @@ Das Spiel inklusive Mehrspieler ist dann unter `http://127.0.0.1:8080` erreichba
 - **Zuschauen und Replays:** Laufende Online-Rennen per Raumliste oder Einladung beobachten. Aufgezeichnete Rennen herunterladen und später per **Replay öffnen** ohne Multiplayer-Verbindung ansehen.
 - **Replay als Video:** Ein gespeichertes Replay von höchstens 15 Minuten öffnen und **Als MP4 speichern** wählen. Das Spiel nimmt die 3D-Ansicht und den Spielton in Echtzeit auf. Der lokale Docker-Server konvertiert mit FFmpeg zu streamtauglichem **1080p/30 fps** und legt die MP4 in `./videos/` ab. Dort bleibt sie auch nach einem Container-Neustart. Im Abschlussdialog lässt sich das Video zusätzlich herunterladen.
 
-Unter **Rennstrecke (Offline)** ist die **Nürburgring Nordschleife** (20,832 km, Eifel) vorausgewählt, solange keine andere Strecke gespeichert ist. Zur Wahl stehen auch **Ridge Circuit** (1,28 km, Alpenkurs), **Pine Loop** (1,22 km, enge Waldkurven) und **Summit Run** (1,35 km, schnelle Bögen). Die Auswahl gilt für Einzelrennen, Zeitrennen, freies Training und Zuschauen. Online bestimmt der Raum die Strecke, beim Replay die Aufzeichnung. Beides lässt deine Offline-Auswahl unverändert.
+Unter **Rennstrecke (Offline)** ist die **Nürburgring Nordschleife** (20,832 km, Eifel) vorausgewählt, solange keine andere Strecke gespeichert ist. Zur Wahl stehen auch **Monaco – Streets of Monte Carlo** (3,337 km), **Ridge Circuit** (1,28 km, Alpenkurs), **Pine Loop** (1,22 km, enge Waldkurven) und **Summit Run** (1,35 km, schnelle Bögen). Die Auswahl gilt für Einzelrennen, Zeitrennen, freies Training und Zuschauen. Online bestimmt der Raum die Strecke, beim Replay die Aufzeichnung. Beides lässt deine Offline-Auswahl unverändert. Monaco: Streckenverlauf und Stadtmodell © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0. Höhenprofil, Gelände und fehlende Gebäudehöhen sind angenähert ([Technischer Bericht: Monaco](docs/MONACO.md)).
 
 ### Nordschleife fahren
 
@@ -108,6 +108,7 @@ Die Browser-Messung mit 1920 × 1080 Viewport und Screenshots lässt sich mit la
 - [Implementierungsplan](docs/PLAN.md)
 - [Fahrzeugphysik](docs/PHYSIK.md)
 - [Gegner-KI](docs/KI.md)
+- [Monaco: Streckendaten, Stadtmodell, Fahrversuch und Grenzen](docs/MONACO.md)
 - [Nordschleife: Rekonstruktion und Abnahme](docs/NORDSCHLEIFE.md)
 - [Abschlussbericht mit Messdaten](docs/BERICHT.md)
 - [Grafikassets und Lizenzen](ASSETS.md)

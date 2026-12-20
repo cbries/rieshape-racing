@@ -2,6 +2,8 @@ import * as T from 'three';
 import { blend, clamp } from '../core/math.ts';
 import type { Race } from '../game/race.ts';
 import type { Garage } from '../rendering/garage.ts';
+import { covered } from '../rendering/monaco.ts';
+import type { Track } from '../track/track.ts';
 
 export const perspectives = ['Verfolger', 'Cockpit', 'Motorhaube', 'Stoßstange', 'Übersicht', 'Streckenkamera'];
 export type Presentation = 'menu' | 'grid' | 'race';
@@ -20,6 +22,7 @@ export class Director {
   private readonly followDelta = new T.Vector3();
   private following = false;
   private readonly site = { x: 0, y: 0, z: 0, h: 0 };
+  private siteLift = 6;
   private readonly gridTarget = { x: 0, y: 0, z: 0, h: 0 };
   private readonly obstacles: { inverse: T.Matrix4; bounds: T.Box3 }[] = [];
   private readonly ray = new T.Ray();
@@ -54,6 +57,17 @@ export class Director {
     }
     return distance;
   }
+  /** Trackside camera post: 22 m out on open circuits, right behind the barrier (or under the roof) in Monaco's streets. */
+  private tvSite(track: Track, s: number, side: number) {
+    if (track.id !== 'monaco') {
+      track.point(s, 22 * side, this.site);
+      this.siteLift = 6;
+      return;
+    }
+    const roof = covered(track, s, 1);
+    track.point(s, side * (track.railAt(s) + (roof ? -0.6 : 1.4)), this.site);
+    this.siteLift = roof ? 4.2 : 6;
+  }
   reset() { this.focus = 0; this.nextCut = 0; this.snap = true; this.mode = this.index; }
   cycle() {
     this.index = (this.index + 1) % perspectives.length;
@@ -72,20 +86,20 @@ export class Director {
       }) ?? active[Math.floor(race.clock / 6.5) % Math.min(3, active.length)] ?? race.player;
       this.focus = subject.id;
       this.mode = race.clock < 1 ? 0 : [5, 0, 4, 2][Math.floor(race.clock / 6.5) % 4];
-      race.track.point(subject.projection.s + 55, 22 * (Math.floor(race.clock / 6.5) % 2 ? -1 : 1), this.site);
+      this.tvSite(race.track, subject.projection.s + 55, Math.floor(race.clock / 6.5) % 2 ? -1 : 1);
       this.snap = true;
     } else if (!auto) {
       if (race.spectating && race.player.retired)
         race.playerSlot = race.order.find(c => !c.retired)?.id ?? race.playerSlot;
       this.focus = race.playerSlot;
-      if (this.mode !== this.index || this.snap) race.track.point(race.player.projection.s + 50, 22, this.site);
+      if (this.mode !== this.index || this.snap) this.tvSite(race.track, race.player.projection.s + 50, 1);
       this.mode = this.index;
     }
     const car = race.cars[this.focus], view = garage.views[car.id], { x, y, z } = view.root.position;
     const h = view.root.rotation.y, fx = Math.sin(h), fz = Math.cos(h);
     const speed = clamp(Math.abs(car.speed) / 57, 0, 1);
     const pace = reducedMotion ? 0 : speed * (2 - speed);
-    const slope = race.track.id === 'nordschleife' ? -Math.tan(view.root.rotation.x) : 0;
+    const slope = race.track.id === 'nordschleife' || race.track.id === 'monaco' ? -Math.tan(view.root.rotation.x) : 0;
     this.aim.set(x + fx * 7, y + 1.15 + 7 * slope, z + fz * 7);
     const mode = this.mode;
     garage.showAll(race.cars);
@@ -114,8 +128,8 @@ export class Director {
       this.position.set(x - 20, y + 49, z - 22); this.aim.set(x, y, z);
     } else {
       if (Math.hypot(x - this.site.x, z - this.site.z) > 85)
-        race.track.point(car.projection.s + 45, 22, this.site);
-      this.position.set(this.site.x, this.site.y + 6, this.site.z);
+        this.tvSite(race.track, car.projection.s + 45, 1);
+      this.position.set(this.site.x, this.site.y + this.siteLift, this.site.z);
       this.aim.set(x + fx * 1.5, y + 1, z + fz * 1.5);
     }
     const following = !menu && mode === 0;

@@ -94,7 +94,8 @@ export class Hud {
     gaps?: readonly (number | null)[]) {
     const car = race.cars[view.director.focus];
     const ring = race.track.id === 'nordschleife';
-    if (ring) {
+    const hasSections = race.track.sections.length > 0;
+    if (hasSections) {
       this.section.textContent = race.track.sectionAt(car.projection.s);
       const previous = race.track.sections.at(car.section - 1);
       this.split.textContent = previous && car.sectionTime ? `${previous.name} · ${formatTime(car.sectionTime)}` : '';
